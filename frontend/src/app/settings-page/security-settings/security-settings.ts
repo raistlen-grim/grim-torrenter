@@ -12,6 +12,7 @@ import { Subscription, switchMap } from 'rxjs';
 
 import { Settings } from '../../models/settings.model';
 import { AuthService } from '../../services/auth.service';
+import { ApiKeySettings } from '../api-key-settings/api-key-settings';
 
 export type SecuritySettingsForm = FormGroup<{
   enabled: FormControl<boolean>;
@@ -46,6 +47,7 @@ export function securitySettingsPatch(value: { enabled: boolean; tokenTtlDays: n
 @Component({
   selector: 'app-security-settings',
   imports: [
+    ApiKeySettings,
     ButtonModule,
     InputGroupModule,
     InputGroupAddonModule,

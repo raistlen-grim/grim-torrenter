@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 
-import { Torrent } from '../models/torrent.model';
+import { Torrent, isPausedState, isPendingMagnet } from '../models/torrent.model';
 import { PendingTorrentAction, TorrentActionsService } from '../services/torrent-actions.service';
 import { apiErrorMessage } from '../shared/api-error';
 import { copyToClipboard } from '../shared/clipboard';
@@ -38,20 +38,20 @@ export class TorrentCommands {
   /** Only what's backed by something real today (design_docs/0043). Reads the shared pending
    * state, so a computed() calling this re-evaluates as actions start and finish.
    *
-   * <p>Pause/Resume and Force recheck are off while verifying, while another action is in
-   * flight, and for a magnet still fetching metadata (no session to act on yet). Force
+   * <p>Pause/Resume and Force recheck are off while verifying and while another action is in
+   * flight. Force recheck is also off for a pending magnet (no session to act on yet), but
+   * Pause/Resume work on one: they stop and restart its metadata fetch (design_docs/0107), and so
+   * does Labels…: a pending magnet keeps its labels and carries them over when it resolves. Force
    * reannounce needs a torrent that is actually announcing - the backend rejects it otherwise
    * (design_docs/0082). Remove always works on a real record, a fetching magnet included. */
   menuItems(torrent: Torrent, dialogs: TorrentMenuDialogs, onRemoved?: () => void): MenuItem[] {
     const pending = this.actions.pendingFor(torrent.infoHash) !== null;
-    const fetching = torrent.state === 'FETCHING_METADATA';
+    const fetching = isPendingMagnet(torrent.state);
     const disabled = torrent.state === 'VERIFYING' || pending;
-    const toggleDisabled = disabled || fetching;
     const running = torrent.state === 'DOWNLOADING' || torrent.state === 'SEEDING';
-    const toggleItem: MenuItem =
-      torrent.state === 'STOPPED'
-        ? { label: 'Resume', icon: 'pi pi-play', disabled: toggleDisabled, command: () => this.resume(torrent) }
-        : { label: 'Pause', icon: 'pi pi-pause', disabled: toggleDisabled, command: () => this.pause(torrent) };
+    const toggleItem: MenuItem = isPausedState(torrent.state)
+      ? { label: 'Resume', icon: 'pi pi-play', disabled, command: () => this.resume(torrent) }
+      : { label: 'Pause', icon: 'pi pi-pause', disabled, command: () => this.pause(torrent) };
     return [
       toggleItem,
       { label: 'Copy magnet link', icon: 'pi pi-copy', command: () => this.copyMagnetLink(torrent) },
@@ -61,11 +61,11 @@ export class TorrentCommands {
         disabled: !running || pending,
         command: () => this.reannounce(torrent),
       },
-      { label: 'Force recheck', icon: 'pi pi-refresh', disabled: toggleDisabled, command: () => this.recheck(torrent) },
+      { label: 'Force recheck', icon: 'pi pi-refresh', disabled: disabled || fetching, command: () => this.recheck(torrent) },
       { separator: true },
       { label: 'Seeding limits…', icon: 'pi pi-gauge', disabled: fetching, command: () => dialogs.seedingLimits() },
       { label: 'Torrent limits…', icon: 'pi pi-sliders-h', disabled: fetching, command: () => dialogs.torrentLimits() },
-      { label: 'Labels…', icon: 'pi pi-tag', disabled: fetching, command: () => dialogs.labels() },
+      { label: 'Labels…', icon: 'pi pi-tag', command: () => dialogs.labels() },
       { separator: true },
       { label: 'Remove', icon: 'pi pi-trash', disabled, command: () => this.remove(torrent, onRemoved) },
       {

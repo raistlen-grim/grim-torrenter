@@ -38,7 +38,8 @@ public record TorrentView(
         long wastedBytes,
         /** Ids of the labels on this torrent - ids, not names; the names come from GET
          * /api/labels (and the "labels" WebSocket message), so a rename never changes a torrent
-         * row. Empty for a pending magnet. See design_docs/0077. */
+         * row. A pending magnet has the labels its add asked for (design_docs/0107). See
+         * design_docs/0077. */
         List<String> labelIds,
         /** True while files this torrent wants are absent from disk and it is waiting to be told
          * what to do: state is ERROR (or STOPPED if paused meanwhile) and lastError says so. A
@@ -147,13 +148,15 @@ public record TorrentView(
      * values - see TorrentEngine.PendingMagnet's own Javadoc for why), every byte/piece/rate
      * field zeroed (there's no TorrentSession, and therefore nothing real to report), name
      * falling back to the info hash hex when the magnet carried no display name. See
-     * design_docs/0070. */
+     * design_docs/0070. A pending magnet that was added or paused stopped reports
+     * "METADATA_STOPPED" instead, and both carry the labels the add asked for
+     * (design_docs/0107). */
     public static TorrentView fromPendingMagnet(TorrentEngine.PendingMagnet pending) {
         String name = pending.displayName() != null ? pending.displayName() : pending.infoHash().hex();
         return new TorrentView(
                 pending.infoHash().hex(),
                 name,
-                "FETCHING_METADATA",
+                pending.stopped() ? "METADATA_STOPPED" : "FETCHING_METADATA",
                 0,
                 0,
                 0,
@@ -171,7 +174,7 @@ public record TorrentView(
                 0,
                 0,
                 0,
-                List.of(),
+                pending.labelIds(),
                 false,
                 0,
                 0,

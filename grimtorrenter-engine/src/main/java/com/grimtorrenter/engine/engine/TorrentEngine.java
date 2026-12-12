@@ -272,9 +272,9 @@ public final class TorrentEngine {
      * only; per-torrent config/marker I/O uses configTorrentDirectory(infoHash) instead, which
      * needs no map since it's deterministic from the info hash alone. See design_docs/0065. */
     private final Map<InfoHash, Path> directories = new ConcurrentHashMap<>();
-    /** Every magnet currently mid-metadata-fetch - populated the instant addMagnet() is called
-     * (before the fetch itself starts), removed the instant it concludes (success, failure, or
-     * explicit removal). Mirrored on disk by MAGNET_PENDING_MARKER_FILENAME so a restart
+    /** Every magnet currently mid-metadata-fetch, or stopped before its metadata arrived
+     * (design_docs/0107) - populated the instant addMagnet() is called (before the fetch itself
+     * starts), removed the instant it concludes (success, failure, or explicit removal). Mirrored on disk by MAGNET_PENDING_MARKER_FILENAME so a restart
      * mid-fetch re-drives it instead of losing it. See design_docs/0070. */
     private final Map<InfoHash, PendingMagnet> pendingMagnets = new ConcurrentHashMap<>();
     private final Object directoryResolutionLock = new Object();
@@ -1281,8 +1281,63 @@ public final class TorrentEngine {
     /** A magnet whose metadata is still being fetched - see design_docs/0070. Not a
      * TorrentSession (there's no TorrentMetadata yet to build one from); exposed to external
      * consumers via TorrentView.fromPendingMagnet() so it renders through the exact same DTO
-     * shape a resolved torrent does, with state "FETCHING_METADATA". */
-    public record PendingMagnet(InfoHash infoHash, String displayName, List<String> trackers) {
+     * shape a resolved torrent does, with state "FETCHING_METADATA" (or "METADATA_STOPPED" when
+     * stopped).
+     *
+     * <p>labelIds, stopped and seedingLimitOverride are what the add asked for
+     * (design_docs/0107): they are persisted with the pending record and carried onto the
+     * torrent when the metadata resolves. A stopped pending magnet fetches nothing until it is
+     * resumed.
+     *
+     * <p>fetchAttempt is a process-local number, never persisted: each fetch is tied to the
+     * attempt number of the record it started for, and stops once the live record carries a
+     * different one. Every stop or resume takes a fresh number, so a stop followed by a quick
+     * resume can't leave two fetches running for the same info hash. A label change keeps the
+     * number, so relabelling a magnet mid-fetch doesn't cut its fetch short. */
+    public record PendingMagnet(InfoHash infoHash, String displayName, List<String> trackers,
+                                List<String> labelIds, boolean stopped, SeedingLimitOverride seedingLimitOverride,
+                                long fetchAttempt) {
+
+        private static final AtomicLong NEXT_FETCH_ATTEMPT = new AtomicLong();
+
+        public PendingMagnet {
+            trackers = List.copyOf(trackers);
+            labelIds = List.copyOf(labelIds);
+        }
+
+        public PendingMagnet(InfoHash infoHash, String displayName, List<String> trackers,
+                             List<String> labelIds, boolean stopped, SeedingLimitOverride seedingLimitOverride) {
+            this(infoHash, displayName, trackers, labelIds, stopped, seedingLimitOverride,
+                    NEXT_FETCH_ATTEMPT.incrementAndGet());
+        }
+
+        public PendingMagnet(InfoHash infoHash, String displayName, List<String> trackers) {
+            this(infoHash, displayName, trackers, List.of(), false, null);
+        }
+
+        PendingMagnet withStopped(boolean newStopped) {
+            return new PendingMagnet(infoHash, displayName, trackers, labelIds, newStopped, seedingLimitOverride);
+        }
+
+        PendingMagnet withLabelIds(List<String> newLabelIds) {
+            return new PendingMagnet(infoHash, displayName, trackers, newLabelIds, stopped, seedingLimitOverride,
+                    fetchAttempt);
+        }
+    }
+
+    /** What an add asks for beyond the torrent itself (design_docs/0107): labels in order (the
+     * first is a qBittorrent client's category), whether to add it stopped (registered, but never
+     * announcing or connecting until resumed), and a per-torrent seeding-limit override (null
+     * leaves whatever the torrent's record already has - INHERIT for a new one). They apply only
+     * when the add actually creates the torrent; an add of something already present changes
+     * nothing. */
+    public record AddOptions(List<String> labelIds, boolean stopped, SeedingLimitOverride seedingLimitOverride) {
+
+        public static final AddOptions DEFAULT = new AddOptions(List.of(), false, null);
+
+        public AddOptions {
+            labelIds = List.copyOf(labelIds);
+        }
     }
 
     /** Exactly one of existingSession/pending is non-null - existingSession when this info hash
@@ -1369,7 +1424,18 @@ public final class TorrentEngine {
      * existing session rather than creating a second one.
      */
     public AddTorrentResult addTorrent(byte[] torrentFileBytes) throws IOException {
-        return addTorrent(torrentFileBytes, null);
+        return addTorrent(torrentFileBytes, null, AddOptions.DEFAULT);
+    }
+
+    /** As addTorrent(byte[]), with labels, "add stopped" and a seeding-limit override applied
+     * if this creates the torrent (design_docs/0107). Throws IllegalArgumentException, before
+     * anything is written, for an unknown label id or more than MAX_LABELS_PER_TORRENT. */
+    public AddTorrentResult addTorrent(byte[] torrentFileBytes, AddOptions options) throws IOException {
+        return addTorrent(torrentFileBytes, null, options);
+    }
+
+    AddTorrentResult addTorrent(byte[] torrentFileBytes, String source) throws IOException {
+        return addTorrent(torrentFileBytes, source, AddOptions.DEFAULT);
     }
 
     /** source is null for a direct upload (the public overload above) or a short label like
@@ -1377,7 +1443,8 @@ public final class TorrentEngine {
      * metadata resolves) - folded into the resulting ADDED library event's message ("Added via
      * watch folder"/"Added via magnet") so it's distinguishable from a direct upload, without
      * adding a new parameter to every existing caller. See design_docs/0055/0056. */
-    AddTorrentResult addTorrent(byte[] torrentFileBytes, String source) throws IOException {
+    AddTorrentResult addTorrent(byte[] torrentFileBytes, String source, AddOptions options) throws IOException {
+        List<String> labelIds = validatedLabelIds(options.labelIds());
         TorrentMetadata metadata = MetainfoParser.parse(torrentFileBytes);
         TrackerClient trackerClient = createTrackerClient(metadata);
         InfoHash infoHash = metadata.infoHash();
@@ -1402,14 +1469,24 @@ public final class TorrentEngine {
                 // restore(). "Added but not running" is a real state, like ERROR after a
                 // tracker failure. See design_docs/0069.
                 writeTorrentFileMarker(configTorrentDirectory, torrentFileBytes);
-                writeStateMarker(configTorrentDirectory, STATE_RUNNING);
+                writeStateMarker(configTorrentDirectory, options.stopped() ? STATE_STOPPED : STATE_RUNNING);
                 writeAddedAtMarker(configTorrentDirectory, addedAt);
+                // The add's own labels and limits, written before buildSession() reads the
+                // markers back - so a torrent added stopped and labelled is never visible
+                // unlabelled or running, not even for a moment. Left alone when not asked for, so
+                // a re-added torrent keeps what its record already had. See design_docs/0107.
+                if (!labelIds.isEmpty()) {
+                    writeLabelIdsMarker(configTorrentDirectory, labelIds);
+                }
+                if (options.seedingLimitOverride() != null) {
+                    writeSeedingLimitOverrideMarker(configTorrentDirectory, options.seedingLimitOverride());
+                }
                 // A path this info hash already resolved once (a torrent removed with "keep
                 // files", now re-added) may already hold real data: it is re-verified in the
                 // background rather than downloaded again from scratch. See design_docs/0037.
                 TorrentSession created = buildSession(metadata, trackerClient, torrentDirectory,
                         configTorrentDirectory, addedAt,
-                        resolution.preExisting() ? SessionOrigin.READDED : SessionOrigin.NEW, true);
+                        resolution.preExisting() ? SessionOrigin.READDED : SessionOrigin.NEW, !options.stopped());
                 // Started below, once out of computeIfAbsent: the first announce can take a
                 // tracker timeout, and this lambda holds the map's bin lock. See design_docs/0092.
                 return created;
@@ -1421,7 +1498,7 @@ public final class TorrentEngine {
         if (creationFailure.get() != null) {
             throw creationFailure.get();
         }
-        if (wasNewlyCreated.get() && !resolution.preExisting()) {
+        if (wasNewlyCreated.get() && !resolution.preExisting() && !options.stopped()) {
             // In the background: the first announce can take a tracker timeout per tier, and the
             // add request (an upload, a watch-folder pick-up) shouldn't wait for it. The session
             // is STARTING when this returns. See design_docs/0098.
@@ -1509,7 +1586,19 @@ public final class TorrentEngine {
      * recordMagnetAddFailed()) alongside the log line - design_docs/0060.
      */
     public AddMagnetResult addMagnet(MagnetLink magnet) {
-        return addMagnet(magnet, null);
+        return addMagnet(magnet, null, AddOptions.DEFAULT);
+    }
+
+    /** As addMagnet(MagnetLink), with options kept on the pending record and applied when it
+     * resolves (design_docs/0107). Added stopped, it stays pending and fetches nothing until
+     * resumed. Throws IllegalArgumentException, before anything is written, for an unknown label
+     * id or more than MAX_LABELS_PER_TORRENT. */
+    public AddMagnetResult addMagnet(MagnetLink magnet, AddOptions options) {
+        return addMagnet(magnet, null, options);
+    }
+
+    AddMagnetResult addMagnet(MagnetLink magnet, String source) {
+        return addMagnet(magnet, source, AddOptions.DEFAULT);
     }
 
     /** source is null for the public overload above (REST/UI-triggered) or WATCH_FOLDER_SOURCE
@@ -1518,7 +1607,8 @@ public final class TorrentEngine {
      * reads "Added via watch folder" (addFetchedTorrent()) and a resulting MAGNET_ADD_FAILED
      * event's message is prefixed "Watch folder: " (recordMagnetAddFailed()), the same
      * distinction addTorrent()'s own source parameter already makes for .torrent files. */
-    AddMagnetResult addMagnet(MagnetLink magnet, String source) {
+    AddMagnetResult addMagnet(MagnetLink magnet, String source, AddOptions options) {
+        List<String> labelIds = validatedLabelIds(options.labelIds());
         InfoHash infoHash = magnet.infoHash();
         TorrentSession existingSession = sessions.get(infoHash);
         if (existingSession != null) {
@@ -1537,7 +1627,8 @@ public final class TorrentEngine {
         }
         // putIfAbsent is the claim: of two concurrent adds of the same magnet (the UI and the
         // watch folder, say), exactly one starts a fetch. See design_docs/0092.
-        PendingMagnet pending = new PendingMagnet(infoHash, magnet.displayName(), magnet.trackers());
+        PendingMagnet pending = new PendingMagnet(infoHash, magnet.displayName(), magnet.trackers(),
+                labelIds, options.stopped(), options.seedingLimitOverride());
         PendingMagnet raced = pendingMagnets.putIfAbsent(infoHash, pending);
         if (raced != null) {
             return new AddMagnetResult(null, raced, true);
@@ -1550,15 +1641,27 @@ public final class TorrentEngine {
             pendingMagnets.remove(infoHash, pending);
             throw e;
         }
-        startMagnetFetch(magnet, trackerUrls, source);
+        if (!pending.stopped()) {
+            startMagnetFetch(magnet, trackerUrls, source, pending);
+        }
         return new AddMagnetResult(null, pending, false);
     }
 
     /** Shared by the live-add path above and restorePendingMagnet() below - the only
      * difference between a fresh add and a restart-resumed one is where trackerUrls/source
      * came from, not what happens next. */
-    private void startMagnetFetch(MagnetLink magnet, List<String> trackerUrls, String source) {
-        Thread.ofVirtual().start(() -> fetchMagnetMetadataThenAdd(magnet, trackerUrls, source));
+    private void startMagnetFetch(MagnetLink magnet, List<String> trackerUrls, String source, PendingMagnet attempt) {
+        Thread.ofVirtual().start(() -> fetchMagnetMetadataThenAdd(magnet, trackerUrls, source, attempt));
+    }
+
+    /** Whether attempt's fetch is still the live one for its info hash - false once the magnet
+     * was removed, resolved, or stopped or resumed (each of which takes a fresh fetchAttempt
+     * number). A label change keeps the number, so it doesn't end the fetch. Compared by number,
+     * not equals() or identity: a stop then a resume produces an otherwise equal record, and a
+     * relabelled record is a new instance. See design_docs/0107. */
+    private boolean isCurrentAttempt(PendingMagnet attempt) {
+        PendingMagnet current = pendingMagnets.get(attempt.infoHash());
+        return current != null && current.fetchAttempt() == attempt.fetchAttempt();
     }
 
     /** design_docs/0060. message is folded into the event rather than just infoHash/type
@@ -1671,7 +1774,8 @@ public final class TorrentEngine {
      * (removeTorrent() has then already recorded its own event and cleaned up, so this just
      * stops). trackerUrls becomes the resulting torrent's announce-list; a trackerless magnet
      * gets none and relies on the session's periodic DHT discovery from then on. */
-    private void fetchMagnetMetadataThenAdd(MagnetLink magnet, List<String> trackerUrls, String source) {
+    private void fetchMagnetMetadataThenAdd(MagnetLink magnet, List<String> trackerUrls, String source,
+                                            PendingMagnet attempt) {
         Settings settings = settingsStore.current();
         metadataFetchLimiter.resizeTo(settings.magnetFetchConcurrencyLimit());
         int perRound = settings.magnetFetchCandidatesPerRound();
@@ -1689,20 +1793,22 @@ public final class TorrentEngine {
                         .limit(perRound)
                         .toList();
             } catch (MagnetFetchAbandoned e) {
-                recordMagnetAddFailed(magnet, e.getMessage(), source);
+                if (isCurrentAttempt(attempt)) {
+                    recordMagnetAddFailed(magnet, e.getMessage(), source);
+                }
                 return;
             }
             alreadyTried.addAll(fresh);
             Optional<byte[]> infoDictBytes = raceOneRound(magnet, fresh);
             if (infoDictBytes.isPresent()) {
-                addFetchedTorrentUnlessRemoved(magnet, infoDictBytes.get(), trackerUrls, source);
+                addFetchedTorrentUnlessSuperseded(magnet, infoDictBytes.get(), trackerUrls, source, attempt);
                 return;
             }
             if (fresh.isEmpty() && !sleepUnlessDeadlinePassed(EMPTY_ROUND_RETRY_DELAY, deadline)) {
                 break;
             }
-        } while (pendingMagnets.containsKey(magnet.infoHash()) && Instant.now().isBefore(deadline));
-        if (!pendingMagnets.containsKey(magnet.infoHash())) {
+        } while (isCurrentAttempt(attempt) && Instant.now().isBefore(deadline));
+        if (!isCurrentAttempt(attempt)) {
             return;
         }
         LOG.log(System.Logger.Level.WARNING, "Could not fetch metadata for magnet " + magnet.infoHash()
@@ -1794,20 +1900,28 @@ public final class TorrentEngine {
      * test-visibility rationale as trackerStatusListenerFor above. */
     /** The fetch loops only check for a removal between rounds, and a round can take many
      * seconds - a magnet removed while its winning round was still running must not be added
-     * once that round returns. See design_docs/0092. */
-    private void addFetchedTorrentUnlessRemoved(MagnetLink magnet, byte[] infoDictBytes, List<String> trackerUrls,
-                                                String source) {
-        if (!pendingMagnets.containsKey(magnet.infoHash())) {
+     * once that round returns. See design_docs/0092. The same goes for one stopped meanwhile
+     * (design_docs/0107): a resume starts a fresh attempt. */
+    private void addFetchedTorrentUnlessSuperseded(MagnetLink magnet, byte[] infoDictBytes, List<String> trackerUrls,
+                                                   String source, PendingMagnet attempt) {
+        if (!isCurrentAttempt(attempt)) {
             LOG.log(System.Logger.Level.INFO, "Magnet " + magnet.infoHash()
-                    + " was removed while its metadata was being fetched - not adding it");
+                    + " was removed or stopped while its metadata was being fetched - not adding it");
             return;
         }
         addFetchedTorrent(magnet, infoDictBytes, trackerUrls, source);
     }
 
     void addFetchedTorrent(MagnetLink magnet, byte[] infoDictBytes, List<String> trackerUrls, String source) {
+        // Read before addTorrent(), which concludes (removes) the pending record. A label deleted
+        // since the add is dropped here rather than failing the whole resolution.
+        PendingMagnet pending = pendingMagnets.get(magnet.infoHash());
+        AddOptions options = pending == null ? AddOptions.DEFAULT : new AddOptions(
+                pending.labelIds().stream().filter(labelRegistry::exists).toList(),
+                false, pending.seedingLimitOverride());
         try {
-            addTorrent(synthesizeTorrentFileBytes(infoDictBytes, trackerUrls), source != null ? source : MAGNET_SOURCE);
+            addTorrent(synthesizeTorrentFileBytes(infoDictBytes, trackerUrls),
+                    source != null ? source : MAGNET_SOURCE, options);
         } catch (IOException | RuntimeException e) {
             // The problem is on our side (storage, directory creation, ...), not this
             // peer's - trying another peer for the same doomed outcome wouldn't help.
@@ -1911,7 +2025,9 @@ public final class TorrentEngine {
             return;
         }
         pendingMagnets.put(infoHash, pending);
-        startMagnetFetch(magnet, trackerUrls, null);
+        if (!pending.stopped()) {
+            startMagnetFetch(magnet, trackerUrls, null, pending);
+        }
     }
 
     /** Stops and forgets the session, and deletes its persisted resume record (so it
@@ -1975,8 +2091,9 @@ public final class TorrentEngine {
      * re-downloading anything, for as long as this TorrentEngine instance
      * (i.e. the running process) stays alive. See design_docs/0018.
      *
-     * <p>Returns whether the torrent exists (false for a pending magnet, which has nothing to
-     * pause), so the REST layer can 404 like every other per-torrent endpoint.
+     * <p>Returns whether the torrent or pending magnet exists, so the REST layer can 404 like
+     * every other per-torrent endpoint. A pending magnet stops fetching its metadata and stays
+     * pending until resumed (design_docs/0107).
      *
      * <p>Like every per-torrent setter, the marker is written first: if that fails, the call
      * throws with nothing changed, instead of leaving a paused torrent that a restart resumes.
@@ -1984,7 +2101,7 @@ public final class TorrentEngine {
     public boolean pauseTorrent(InfoHash infoHash) {
         TorrentSession session = sessions.get(infoHash);
         if (session == null) {
-            return false;
+            return setPendingMagnetStopped(infoHash, true);
         }
         writeStateMarker(configTorrentDirectory(infoHash), STATE_STOPPED);
         session.stop();
@@ -1998,12 +2115,48 @@ public final class TorrentEngine {
     public boolean resumeTorrent(InfoHash infoHash) {
         TorrentSession session = sessions.get(infoHash);
         if (session == null) {
-            return false;
+            return setPendingMagnetStopped(infoHash, false);
         }
         writeStateMarker(configTorrentDirectory(infoHash), STATE_RUNNING);
         // Returns once the session is STARTING; the announce runs in the background, so a resume
         // never waits on a slow tracker. See design_docs/0098.
         session.startInBackground();
+        return true;
+    }
+
+    /** Stops or resumes a pending magnet's metadata fetch (design_docs/0107). Swapping in a new
+     * PendingMagnet instance is what stops the old fetch: it checks isCurrentAttempt() between
+     * rounds and before adding, and a resume starts a fresh attempt with a fresh time budget.
+     * The map changes before the marker here, unlike the session setters: a marker written
+     * after the magnet resolved would be left behind next to the torrent's own record. A failed
+     * marker write puts the old record back. Returns whether there was a pending magnet. */
+    private boolean setPendingMagnetStopped(InfoHash infoHash, boolean stopped) {
+        PendingMagnet current = pendingMagnets.get(infoHash);
+        if (current == null) {
+            // Resolved between the caller's session lookup and here: act on the torrent instead.
+            return sessions.containsKey(infoHash)
+                    && (stopped ? pauseTorrent(infoHash) : resumeTorrent(infoHash));
+        }
+        if (current.stopped() == stopped) {
+            return true;
+        }
+        PendingMagnet next = current.withStopped(stopped);
+        if (!pendingMagnets.replace(infoHash, current, next)) {
+            // Removed, resolved, or changed by a concurrent stop/resume - try again against
+            // whatever is there now.
+            return stopped ? pauseTorrent(infoHash) : resumeTorrent(infoHash);
+        }
+        try {
+            writeMagnetPendingMarker(configTorrentDirectory(infoHash), next);
+        } catch (RuntimeException e) {
+            pendingMagnets.replace(infoHash, next, current);
+            throw e;
+        }
+        if (!stopped) {
+            MagnetLink magnet = new MagnetLink(infoHash, next.displayName(), next.trackers());
+            List<String> trackerUrls = next.trackers().stream().filter(TorrentEngine::isSupportedTrackerUrl).toList();
+            startMagnetFetch(magnet, trackerUrls, null, next);
+        }
         return true;
     }
 
@@ -2156,15 +2309,66 @@ public final class TorrentEngine {
         return labelRegistry;
     }
 
-    /** Replaces a torrent's labels with ids (deduplicated, order kept). Throws
-     * IllegalArgumentException for an unknown label id or more than MAX_LABELS_PER_TORRENT;
-     * marker written before the in-memory change, same ordering as setTorrentLimits. Returns
-     * whether the torrent existed. See design_docs/0077. */
+    /** Replaces a torrent's labels with ids (deduplicated, order kept), except that the current
+     * first label stays first if it's still in the list: a qBittorrent client reads the first
+     * label as the torrent's category (design_docs/0107), and the label dialog sends ids in its
+     * own order, so an ordinary edit mustn't change the category by accident. Removing the first
+     * label makes the next one first. Throws IllegalArgumentException for an unknown label id or
+     * more than MAX_LABELS_PER_TORRENT; marker written before the in-memory change, same
+     * ordering as setTorrentLimits. A pending magnet's labels can be set too (design_docs/0107):
+     * a qBittorrent client may set the category or add tags before the metadata arrives.
+     * Returns whether the torrent or pending magnet existed. See design_docs/0077. */
     public boolean setTorrentLabels(InfoHash infoHash, List<String> ids) {
         TorrentSession session = sessions.get(infoHash);
         if (session == null) {
-            return false;
+            return setPendingMagnetLabels(infoHash, ids);
         }
+        List<String> distinct = keepFirstLabelFirst(session.labelIds(), validatedLabelIds(ids));
+        writeLabelIdsMarker(configTorrentDirectory(infoHash), distinct);
+        session.setLabelIds(distinct);
+        return true;
+    }
+
+    /** setTorrentLabels() for a pending magnet. Map before marker, with a failed write putting
+     * the old record back, for the reason setPendingMagnetStopped() gives. The new record keeps
+     * its fetchAttempt, so a fetch in progress carries on. */
+    private boolean setPendingMagnetLabels(InfoHash infoHash, List<String> ids) {
+        PendingMagnet current = pendingMagnets.get(infoHash);
+        if (current == null) {
+            // Resolved between the caller's session lookup and here: label the torrent instead.
+            return sessions.containsKey(infoHash) && setTorrentLabels(infoHash, ids);
+        }
+        PendingMagnet next = current.withLabelIds(keepFirstLabelFirst(current.labelIds(), validatedLabelIds(ids)));
+        if (!pendingMagnets.replace(infoHash, current, next)) {
+            // Removed, resolved, or changed concurrently - try again against what's there now.
+            return setTorrentLabels(infoHash, ids);
+        }
+        try {
+            writeMagnetPendingMarker(configTorrentDirectory(infoHash), next);
+        } catch (RuntimeException e) {
+            pendingMagnets.replace(infoHash, next, current);
+            throw e;
+        }
+        return true;
+    }
+
+    /** next, reordered so current's first label (if next still has it) leads. */
+    static List<String> keepFirstLabelFirst(List<String> current, List<String> next) {
+        if (current.isEmpty() || next.isEmpty() || next.get(0).equals(current.get(0))
+                || !next.contains(current.get(0))) {
+            return next;
+        }
+        String first = current.get(0);
+        List<String> reordered = new ArrayList<>(next.size());
+        reordered.add(first);
+        next.stream().filter(id -> !id.equals(first)).forEach(reordered::add);
+        return List.copyOf(reordered);
+    }
+
+    /** ids deduplicated with their order kept. Throws IllegalArgumentException for an unknown
+     * label id or more than MAX_LABELS_PER_TORRENT. Shared by setTorrentLabels() and the add
+     * paths, so both refuse the same input. */
+    private List<String> validatedLabelIds(List<String> ids) {
         List<String> distinct = ids.stream().distinct().toList();
         if (distinct.size() > MAX_LABELS_PER_TORRENT) {
             throw new IllegalArgumentException("At most " + MAX_LABELS_PER_TORRENT + " labels per torrent");
@@ -2174,9 +2378,7 @@ public final class TorrentEngine {
                 throw new IllegalArgumentException("Unknown label: " + id);
             }
         }
-        writeLabelIdsMarker(configTorrentDirectory(infoHash), distinct);
-        session.setLabelIds(distinct);
-        return true;
+        return distinct;
     }
 
     /** Deletes a label and strips its id from every loaded torrent (rewriting each marker).
@@ -2191,6 +2393,19 @@ public final class TorrentEngine {
                 List<String> remaining = session.labelIds().stream().filter(other -> !other.equals(id)).toList();
                 writeLabelIdsMarker(configTorrentDirectory(session.metadata().infoHash()), remaining);
                 session.setLabelIds(remaining);
+            }
+        }
+        // Pending magnets carry labels too (design_docs/0107). replace() only succeeds if the
+        // record is unchanged; if it resolved or was stopped meanwhile, the resolution path
+        // drops the dead id itself (addFetchedTorrent()/readLabelIdsMarker()), and a stopped or
+        // resumed copy keeps a dead id only until it's read back, which filters it.
+        for (PendingMagnet pending : pendingMagnets.values()) {
+            if (pending.labelIds().contains(id)) {
+                PendingMagnet stripped = pending.withLabelIds(
+                        pending.labelIds().stream().filter(other -> !other.equals(id)).toList());
+                if (pendingMagnets.replace(pending.infoHash(), pending, stripped)) {
+                    writeMagnetPendingMarker(configTorrentDirectory(pending.infoHash()), stripped);
+                }
             }
         }
         return true;
@@ -2398,6 +2613,18 @@ public final class TorrentEngine {
         for (String tracker : pending.trackers()) {
             entries.add(KeyValueFile.entry("tracker", tracker));
         }
+        // The add's options (design_docs/0107). Absent in a marker written before they existed,
+        // which reads back as no labels, running, and no override - the old behavior.
+        for (String labelId : pending.labelIds()) {
+            entries.add(KeyValueFile.entry("labelId", labelId));
+        }
+        if (pending.stopped()) {
+            entries.add(KeyValueFile.entry("stopped", true));
+        }
+        if (pending.seedingLimitOverride() != null) {
+            entries.add(KeyValueFile.entry("ratioLimit", pending.seedingLimitOverride().ratioLimit()));
+            entries.add(KeyValueFile.entry("timeLimitMinutes", pending.seedingLimitOverride().timeLimitMinutes()));
+        }
         writeMarker(configTorrentDirectory, MAGNET_PENDING_MARKER_FILENAME, "magnet-pending marker",
                 KeyValueFile.format(entries));
     }
@@ -2408,20 +2635,40 @@ public final class TorrentEngine {
 
     /** Null when absent (never a pending magnet, or one that has concluded) or unreadable:
      * restore() then doesn't re-drive a fetch it can't reconstruct. */
-    private static PendingMagnet readMagnetPendingMarker(InfoHash infoHash, Path configTorrentDirectory) {
+    private PendingMagnet readMagnetPendingMarker(InfoHash infoHash, Path configTorrentDirectory) {
         return readMarker(configTorrentDirectory, MAGNET_PENDING_MARKER_FILENAME, "magnet-pending marker", null,
                 marker -> {
                     String displayName = null;
                     List<String> trackers = new ArrayList<>();
+                    List<String> labelIds = new ArrayList<>();
+                    boolean stopped = false;
+                    Double ratioLimit = null;
+                    Long timeLimitMinutes = null;
                     for (KeyValueFile.Entry entry : KeyValueFile.read(marker)) {
                         switch (entry.key()) {
                             case "displayName" -> displayName = entry.value();
                             case "tracker" -> trackers.add(entry.value());
+                            case "labelId" -> labelIds.add(entry.value());
+                            case "stopped" -> stopped = Boolean.parseBoolean(entry.value());
+                            case "ratioLimit" -> ratioLimit = Double.parseDouble(entry.value());
+                            case "timeLimitMinutes" -> timeLimitMinutes = Long.parseLong(entry.value());
                             default -> {
                             }
                         }
                     }
-                    return new PendingMagnet(infoHash, displayName, trackers);
+                    // Same rule as readLabelIdsMarker(): a label deleted while this wasn't loaded
+                    // is dropped, and a hand-edited marker can't exceed the cap.
+                    List<String> liveLabelIds = labelIds.stream()
+                            .filter(labelRegistry::exists)
+                            .distinct()
+                            .limit(MAX_LABELS_PER_TORRENT)
+                            .toList();
+                    SeedingLimitOverride override = ratioLimit == null && timeLimitMinutes == null ? null
+                            : new SeedingLimitOverride(
+                                    ratioLimit != null ? ratioLimit : SeedingLimitOverride.INHERIT.ratioLimit(),
+                                    timeLimitMinutes != null ? timeLimitMinutes
+                                            : SeedingLimitOverride.INHERIT.timeLimitMinutes());
+                    return new PendingMagnet(infoHash, displayName, trackers, liveLabelIds, stopped, override);
                 });
     }
 

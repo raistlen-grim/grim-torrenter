@@ -25,6 +25,16 @@ are not listed here.
   the other to the login page). Still to see in a browser: the frontend not offering a stale
   token while auth is off (log in, switch auth off, reload - live updates must keep working).
 - Restyle task 9 copy pass (`design_docs/0032`).
+- qBittorrent-compatible API (`design_docs/0107`, slice 5), following the README's "Using it with
+  Sonarr, Radarr or Scryer" steps against real instances:
+  - Sonarr and Radarr in API Key mode: Test passes (the category is created), a grab arrives under
+    its category with the indexer's limits, progress shows, the import works through the path
+    mapping, and Remove Completed removes it once stopped at its limit.
+  - Sonarr in username/password mode (any username, the key as the password).
+  - Scryer: Test, a grab, stop/start, post-import category and `scryer:imported` tag. Note how
+    often it sends `http(s)` `.torrent` URLs (refused for now): that decides whether a server-side
+    fetch gets its own design doc.
+  - A magnet grab shows as queued while its metadata arrives and keeps its category.
 
 **Regression pass - from the pre-release code reviews (`code_review/01-03`, 2026-10-17):**
 - ~~Restart the container with the app open: header, footer and an open detail panel recover
@@ -296,7 +306,22 @@ A review of what an established client has that this one didn't, worked through 
   automatically on restart).~~ **Done (2026-10-01)** - see `design_docs/0082`.
 - Choosing files, and labels, at add time - needs an "add paused" flow, and for a magnet, resolved
   metadata first ([[0070-pending-magnet-as-first-class-torrent]]); also a watch-folder subfolder
-  becoming a label.
+  becoming a label. **Labels and "add stopped" at add time are built** (engine and native REST
+  `?labelId=&stopped=`) as slice 1 of `design_docs/0107` (2026-12-10); no UI sends them yet.
+  Choosing files at add time and the watch-folder subfolder label
+  are still open.
+- **qBittorrent-compatible API for Sonarr/Radarr/Scryer** (2026-12-09) - accepted, being built:
+  `design_docs/0107`. Checked against Sonarr's, Radarr's and Scryer's source (2026-12-10). Both
+  questions from the Scryer check are decided (tags map to labels; `http(s)` URL adds stay refused
+  until the manual check shows Scryer needs them). Slice 1 (engine add-time labels/stopped/limits,
+  pausable pending magnets, first-label rule) is built and tested (2026-12-10). Slice 2 (API keys
+  with a Settings → Security list, `/api/v2` SID sessions, auth and cross-site filters,
+  `auth/login`/`logout`, the two `app/` version endpoints) is built and tested (2026-12-11).
+  Slice 3 (the `torrents/*` endpoints, `app/preferences`, state/field mapping, categories and
+  tags as labels; also fixes a slice 1 bug where relabelling a fetching magnet ended its fetch)
+  is built and tested (2026-12-12). Slice 4 (README setup section, "Using it with Sonarr, Radarr
+  or Scryer") is written (2026-12-12). Slice 5, the manual check against real instances, is in
+  "Beta readiness".
 - RSS auto-download (would build on the watch folder).
 - Moving a torrent's download location ([[0065-config-side-per-torrent-storage]] makes it feasible).
 - Proxy/blocklist follow-ups: SOCKS4/HTTP proxies, DHT and µTP over the SOCKS5 UDP relay, applying the

@@ -12,6 +12,11 @@ describe('matchesStatusFilter', () => {
     expect(matchesStatusFilter(torrent({}), 'all')).toBe(true);
   });
 
+  it('counts a stopped pending magnet as paused, but not one still fetching', () => {
+    expect(matchesStatusFilter(torrent({ state: 'METADATA_STOPPED' }), 'paused')).toBe(true);
+    expect(matchesStatusFilter(torrent({ state: 'FETCHING_METADATA' }), 'paused')).toBe(false);
+  });
+
   it('counts a fully downloaded torrent as harvested even while paused', () => {
     expect(matchesStatusFilter(torrent({ state: 'STOPPED', completedPieces: 10 }), 'harvest')).toBe(true);
     expect(matchesStatusFilter(torrent({ completedPieces: 9 }), 'harvest')).toBe(false);

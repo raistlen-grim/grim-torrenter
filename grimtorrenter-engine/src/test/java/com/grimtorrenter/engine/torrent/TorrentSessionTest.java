@@ -1983,11 +1983,15 @@ class TorrentSessionTest {
 
         FakeTrackerClient tracker = new FakeTrackerClient();
         RecordingListener listener = new RecordingListener();
+        // Verification holds until released: a one-piece check otherwise can finish before the
+        // VERIFYING assertion below runs, and the test fails on timing alone.
+        Semaphore verificationLimiter = new Semaphore(0);
 
-        TorrentSession session = TorrentSession.restoreAsync(
-                metadata, tracker, tempDir, fakeLocalPeerId(), 6881, listener, null, false);
+        TorrentSession session = TorrentSession.restoreAsync(metadata, tracker, tempDir, fakeLocalPeerId(), 6881,
+                listener, null, RateLimiters.unlimited(), FileHandlePool.unbounded(), verificationLimiter, false);
         assertEquals(TorrentState.VERIFYING, session.state());
 
+        verificationLimiter.release();
         awaitState(session, TorrentState.STOPPED);
         assertEquals(1, session.completedPieceCount());
         assertTrue(tracker.requests.isEmpty());

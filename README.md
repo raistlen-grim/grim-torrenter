@@ -18,6 +18,8 @@ BitTorrent protocol is implemented directly in Java rather than wrapping an exis
 - Live web UI: torrent list with multi-select, a details panel (files, peers, trackers,
   pieces), an event log, and a health page.
 - Optional password protection for the UI and API.
+- Works as a download client for Sonarr, Radarr and Scryer, which connect to it as if it were
+  qBittorrent.
 - A REST API and WebSocket feed that the UI itself is built on.
 
 ## Quick start
@@ -247,6 +249,88 @@ your proxy can't pass `Host` through, list the address you open the app at inste
 `-e GRIMTORRENTER_ALLOWED_ORIGINS=https://torrents.example.com`. If you call the API from your
 own scripts, plain `curl` works as before. Only requests a browser sends on behalf of another
 website are refused.
+
+## Using it with Sonarr, Radarr or Scryer
+
+GrimTorrenter answers the part of qBittorrent's API that Sonarr, Radarr and Scryer use, so you add
+it to them as a **qBittorrent** download client. They can then send it downloads, follow their
+progress, and remove them once they've finished seeding.
+
+### 1. Create an API key
+
+In GrimTorrenter, open Settings → Security → **API keys**. Create one key for each app (name
+them `sonarr`, `radarr`, and so on) and copy each as it's shown, because it's shown only once.
+Revoking a key cuts off that app alone.
+
+Keys are only checked while *Require a password* is on. While it's off, anyone who can reach
+GrimTorrenter can use this API too, key or no key. Turn it on if the apps reach GrimTorrenter over
+a network you don't fully trust.
+
+### 2. Add the download client
+
+In Sonarr or Radarr: Settings → Download Clients → **+** → **qBittorrent**.
+
+| Field | Value |
+|---|---|
+| Host | The address the app reaches GrimTorrenter at. If both run in the same Docker Compose file, that's the service name, `grimtorrenter`. |
+| Port | `8080`, GrimTorrenter's port inside the container. Use the host port instead (`8087` in the [What to change](#what-to-change) example) if the app reaches it through the host. |
+| API Key | The key from step 1. |
+| Username, Password | **Leave both empty.** If either is filled in, the app tries to log in instead of using the key. |
+| Category | For example `tv` or `movies`. It's created as a label. If a label of that name already exists, type it with exactly the same capitals, or the Test fails. |
+| Post-Import Category | Optional, works the same way. |
+| Recent / Older Priority | Leave at *Last*. GrimTorrenter has no download queue, so *First* does nothing. |
+| Initial State | *Started* or *Stopped* both work. *Force Started* is the same as *Started*. |
+
+Press **Test**, then **Save**.
+
+Scryer: add a **qBittorrent** download client with the same address, put the key in its API key
+field, and leave its username and password empty.
+
+### 3. Make sure both sides see the same files
+
+Once a download finishes, the app imports it from the path GrimTorrenter reports, which is a path
+inside GrimTorrenter's container: `/app/downloads/…`. The app has to be able to open that path
+itself. Either:
+
+- **mount the same downloads folder at `/app/downloads` in the app's container too** (simplest),
+  for example `- ./data/downloads:/app/downloads` in both services; or
+- in Sonarr or Radarr, add a **Remote Path Mapping** (Settings → Download Clients): Host as
+  entered above, Remote Path `/app/downloads/`, Local Path where the app sees the same folder.
+
+If imports fail with "path does not exist", this is the cause.
+
+### How it behaves
+
+- **Categories and tags are labels.** A torrent's first label is its category, and the app's tags
+  are its other labels. You can see, filter and rename them in the UI like any label. Removing a
+  torrent's first label in the UI makes the next one its category, which can make the app lose
+  track of it.
+- **Removing finished downloads.** With *Remove Completed* on, Sonarr and Radarr remove a
+  torrent only once GrimTorrenter has stopped it at its seeding limit. The limit comes from the
+  indexer if it sets one, otherwise from Settings → Seeding. With neither, nothing is ever
+  removed. A torrent you pause yourself before its limit stays in their list.
+- **Added files are always checked.** Options to skip the hash check, to download in order, or to
+  choose a content layout are accepted and ignored.
+- **Scryer:** a download folder chosen by Scryer's routing is ignored. Everything goes to the
+  downloads folder, and imports still work. A release that Scryer can only offer as a web link to
+  a `.torrent` file, rather than the file itself or a magnet, is refused for now, and shows in
+  Scryer as refused by the client.
+- **Behind a reverse proxy**, the API key setup above needs nothing more. If you log Scryer in with
+  a username and password instead, and the proxy doesn't pass the `Host` header through, add
+  Scryer's address for GrimTorrenter to `GRIMTORRENTER_ALLOWED_ORIGINS` (see
+  [Exposing it to the internet](#exposing-it-to-the-internet)).
+
+### Without an API key: Torrent Blackhole
+
+The apps can also hand torrents over through the watch folder, with no connection at all. Switch
+on Settings → Watch folder, then add a **Torrent Blackhole** download client: *Torrent Folder* is
+the watch folder as the app sees it, and *Watch Folder* is the downloads folder as it sees it.
+Turn on *Save Magnet Files* (extension `.magnet`) so magnets work too, and keep *Read Only* on so
+the app copies files rather than moving them out from under a seeding torrent.
+
+This is the fallback, not the recommendation. The app sees neither progress nor errors, never
+removes anything, and decides a download is finished when its files stop changing, which a
+stalled download can look like.
 
 ## Keyboard shortcuts
 

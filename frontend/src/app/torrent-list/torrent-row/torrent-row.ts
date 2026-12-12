@@ -4,7 +4,7 @@ import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ContextMenu, ContextMenuModule } from 'primeng/contextmenu';
 
-import { Torrent } from '../../models/torrent.model';
+import { Torrent, isPausedState, isPendingMagnet } from '../../models/torrent.model';
 import { LabelService } from '../../services/label.service';
 import { TorrentActionsService } from '../../services/torrent-actions.service';
 import { splitFileName } from '../../shared/file-name';
@@ -166,12 +166,15 @@ export class TorrentRow {
    * until that settles, rather than acting on a torrent whose real state isn't known yet. */
   readonly isVerifying = computed(() => this.state() === 'VERIFYING');
 
-  /** A pending magnet (design_docs/0070) - no TorrentSession exists yet, so pause/resume/
-   * seeding-limits have nothing to act on. Remove still works (there's a real record to
-   * delete); Copy magnet link still works (the info hash is already known). Deliberately not
-   * folded into isVerifying() - the two states are mutually exclusive and disable a different
-   * set of actions. */
-  readonly isFetchingMetadata = computed(() => this.state() === 'FETCHING_METADATA');
+  /** A pending magnet (design_docs/0070), fetching or stopped - no TorrentSession exists yet,
+   * so the details panel and seeding limits have nothing to act on. Pause/resume work (they stop
+   * and restart the metadata fetch, design_docs/0107), and so do remove and copy magnet link.
+   * Deliberately not folded into isVerifying() - the two states are mutually exclusive and
+   * disable a different set of actions. */
+  readonly pendingMagnet = computed(() => isPendingMagnet(this.state()));
+
+  /** Shows Resume instead of Pause. */
+  readonly isPaused = computed(() => isPausedState(this.state()));
 
   readonly progressPercent = computed(() => progressPercent(this.torrent().progress));
 
@@ -212,7 +215,7 @@ export class TorrentRow {
   /** No-op while fetching metadata - there's no session for the detail panel's tabs
    * (Files/Peers/Trackers/Pieces) to poll yet. See design_docs/0070. */
   navigateToDetail(): void {
-    if (this.isFetchingMetadata()) {
+    if (this.pendingMagnet()) {
       return;
     }
     this.opened.emit();

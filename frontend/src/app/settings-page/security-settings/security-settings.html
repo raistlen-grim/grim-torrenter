@@ -3,8 +3,8 @@
     <label for="newPassword">{{ hasExistingPassword() ? 'Change password' : 'Set password' }}</label>
     <p class="settings-row-description">
       @if (hasExistingPassword()) {
-        Changing this doesn't sign out sessions already logged in elsewhere - they stay valid
-        until they expire on their own.
+        Changing this logs out every other browser that's logged in; this one stays logged in.
+        API keys below keep working.
       } @else {
         Set a password here first - "Require a password" below can be switched on regardless,
         but won't be saveable until one exists.
@@ -85,3 +85,5 @@
     </div>
   </div>
 </div>
+
+<app-api-key-settings />

@@ -173,6 +173,8 @@ public final class TorrentSession implements AutoCloseable {
     private final TorrentMetadata metadata;
     private final TrackerClient trackerClient;
     private final TorrentStorage storage;
+    /** See lastActivityMillis(). Written only by the sampling tick. */
+    private volatile long lastActivityMillis;
     private final PieceManager pieceManager;
     private final PeerId ourPeerId;
     private final int ourListenPort;
@@ -2635,7 +2637,18 @@ public final class TorrentSession implements AutoCloseable {
      * since the last tick. Returns the torrent's total for the engine-wide figure. See
      * design_docs/0102. */
     public TransferDelta sampleTransfer(long elapsedNanos, long nowMillis) {
-        return transfer.sample(connections, state.isRunning(), elapsedNanos, nowMillis);
+        TransferDelta delta = transfer.sample(connections, state.isRunning(), elapsedNanos, nowMillis);
+        if (delta.downloadBytes() > 0 || delta.uploadBytes() > 0) {
+            lastActivityMillis = nowMillis;
+        }
+        return delta;
+    }
+
+    /** When data last moved in either direction, by the 1 s sampling tick - 0 if none has since
+     * this process started (not persisted). What a qBittorrent client calls last_activity
+     * (design_docs/0107). */
+    public long lastActivityMillis() {
+        return lastActivityMillis;
     }
 
     /** IDLE unless running, so a pause reads 0 at once rather than on the next tick. */
@@ -2878,6 +2891,17 @@ public final class TorrentSession implements AutoCloseable {
      * uploadedAtStart. */
     private long announceDownloaded() {
         return downloadedSinceStart.get();
+    }
+
+    /** Where the torrent's content is on disk - see TorrentStorage.contentPath(). */
+    public Path contentPath() {
+        return storage.contentPath();
+    }
+
+    /** Bytes of the files this torrent wants (skipped files excluded) - the denominator of
+     * progress(). See design_docs/0075. */
+    public long wantedBytes() {
+        return pieceManager.wantedBytes();
     }
 
     /** Wanted bytes not yet verified - a skipped file's bytes never count. See design_docs/0075. */

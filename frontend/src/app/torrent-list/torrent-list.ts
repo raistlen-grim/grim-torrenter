@@ -22,7 +22,7 @@ import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { Observable, catchError, filter, forkJoin, map, of } from 'rxjs';
 
-import { Torrent } from '../models/torrent.model';
+import { Torrent, isPausedState, isPendingMagnet } from '../models/torrent.model';
 import { LabelService } from '../services/label.service';
 import { TorrentActionsService } from '../services/torrent-actions.service';
 import { TorrentEventsService } from '../services/torrent-events.service';
@@ -55,8 +55,14 @@ type SortDirection = 'asc' | 'desc';
 
 /** A torrent Pause can act on: running, or still starting (design_docs/0098) - a pause then
  * cancels the start. */
+/** A pending magnet still fetching counts: pausing stops the fetch (design_docs/0107). */
 function isPausable(torrent: Torrent): boolean {
-  return torrent.state === 'DOWNLOADING' || torrent.state === 'SEEDING' || torrent.state === 'STARTING';
+  return (
+    torrent.state === 'DOWNLOADING' ||
+    torrent.state === 'SEEDING' ||
+    torrent.state === 'STARTING' ||
+    torrent.state === 'FETCHING_METADATA'
+  );
 }
 
 @Component({
@@ -355,14 +361,9 @@ export class TorrentList {
     ),
   );
   readonly resumableSelection = computed(() =>
-    this.selectedTorrents().filter((t) => t.state === 'STOPPED' && this.actions.pendingFor(t.infoHash) === null),
+    this.selectedTorrents().filter((t) => isPausedState(t.state) && this.actions.pendingFor(t.infoHash) === null),
   );
 
-  /** A magnet still fetching metadata has no session to label yet - the row's own Labels item
-   * is disabled for the same reason. */
-  readonly labelableSelection = computed(() =>
-    this.selectedTorrents().filter((t) => t.state !== 'FETCHING_METADATA'),
-  );
   readonly showBulkLabelsDialog = signal(false);
 
   toggleSelection(infoHash: string): void {
@@ -600,7 +601,7 @@ export class TorrentList {
       this.runOnEach(running, (infoHash) => this.actions.pause(infoHash), 'pause');
       return;
     }
-    const paused = targets.filter((t) => t.state === 'STOPPED' && idle(t));
+    const paused = targets.filter((t) => isPausedState(t.state) && idle(t));
     this.runOnEach(paused, (infoHash) => this.actions.resume(infoHash), 'resume');
   }
 
@@ -616,7 +617,7 @@ export class TorrentList {
     const next = current === -1 ? (step === 1 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, current + step));
     rows[next].focus();
     const torrent = this.visibleTorrents()[next];
-    if (torrent && this.isDetailOpen() && !this.summaryOpen() && torrent.state !== 'FETCHING_METADATA') {
+    if (torrent && this.isDetailOpen() && !this.summaryOpen() && !isPendingMagnet(torrent.state)) {
       this.router.navigate(['/torrents', torrent.infoHash]);
     }
   }
@@ -627,7 +628,7 @@ export class TorrentList {
     const targets = this.shortcutTargets();
     if (this.selectedCount() >= 2) {
       this.toggleSummary();
-    } else if (targets.length === 1 && targets[0].state !== 'FETCHING_METADATA') {
+    } else if (targets.length === 1 && !isPendingMagnet(targets[0].state)) {
       this.openTorrentDetail(targets[0].infoHash);
     }
   }
@@ -733,7 +734,7 @@ export class TorrentList {
   resumeAll(): void {
     const idle = (t: Torrent) => this.actions.pendingFor(t.infoHash) === null;
     this.runOnEach(
-      this.events.torrents().filter((t) => t.state === 'STOPPED' && idle(t)),
+      this.events.torrents().filter((t) => isPausedState(t.state) && idle(t)),
       (infoHash) => this.actions.resume(infoHash),
       'resume',
     );

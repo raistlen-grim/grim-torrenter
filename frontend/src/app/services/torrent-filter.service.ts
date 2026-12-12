@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { Torrent } from '../models/torrent.model';
+import { Torrent, isPausedState } from '../models/torrent.model';
 import { LabelService } from './label.service';
 
 export type StatusFilter = 'all' | 'downloading' | 'seeding' | 'paused' | 'error' | 'harvest';
@@ -20,7 +20,7 @@ export function matchesStatusFilter(torrent: Torrent, filter: StatusFilter): boo
     case 'seeding':
       return torrent.state === 'SEEDING';
     case 'paused':
-      return torrent.state === 'STOPPED';
+      return isPausedState(torrent.state);
     case 'error':
       return torrent.state === 'ERROR';
     case 'harvest':

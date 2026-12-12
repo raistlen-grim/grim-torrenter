@@ -1409,6 +1409,97 @@ class TorrentEngineTest {
         assertEquals(List.of(movies.id()), secondEngine.getTorrent(infoHash).orElseThrow().labelIds());
     }
 
+    /** design_docs/0107: labels, "add stopped" and a seeding-limit override at add time. The
+     * torrent is never started, and all three are on it - and on disk - from the first moment. */
+    @Test
+    void addTorrentWithOptionsAddsItStoppedLabelledAndWithItsLimits(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer();
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        Label tv = engine.labels().create("tv");
+        Label extra = engine.labels().create("extra");
+        SeedingLimitOverride limits = new SeedingLimitOverride(2.5, 600);
+
+        TorrentEngine.AddTorrentResult result = engine.addTorrent(
+                torrentBytes("options-stopped.bin", fill(20, 21), announceUrl),
+                new TorrentEngine.AddOptions(List.of(tv.id(), extra.id()), true, limits));
+
+        TorrentSession session = result.session();
+        InfoHash infoHash = session.metadata().infoHash();
+        assertFalse(result.alreadyExisted());
+        assertEquals(TorrentState.STOPPED, session.state());
+        assertEquals(List.of(tv.id(), extra.id()), session.labelIds());
+        assertEquals(limits, session.seedingLimitOverride());
+        assertEquals(tv.id() + "\n" + extra.id() + "\n", Files.readString(labelIdsMarker(tempDir, infoHash)));
+        Thread.sleep(200);
+        assertEquals(TorrentState.STOPPED, session.state());
+
+        TorrentEngine secondEngine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        secondEngine.restore();
+        TorrentSession restored = secondEngine.getTorrent(infoHash).orElseThrow();
+        awaitState(restored, TorrentState.STOPPED);
+        assertEquals(List.of(tv.id(), extra.id()), restored.labelIds());
+        assertEquals(limits, restored.seedingLimitOverride());
+    }
+
+    /** Validation happens before anything is written: an unknown label leaves no torrent and no
+     * record behind. */
+    @Test
+    void addTorrentWithAnUnknownLabelAddsNothing(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer();
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        byte[] bytes = torrentBytes("options-unknown-label.bin", fill(20, 22), announceUrl);
+
+        assertThrows(IllegalArgumentException.class, () -> engine.addTorrent(bytes,
+                new TorrentEngine.AddOptions(List.of("not-a-label"), false, null)));
+
+        assertTrue(engine.listTorrents().isEmpty());
+        assertFalse(Files.exists(tempDir.resolve("torrents")
+                .resolve(InfoHash.of(sha1(infoDictBytes("options-unknown-label.bin", fill(20, 22)))).hex())));
+    }
+
+    /** The options only apply to a torrent the add creates; adding one already present changes
+     * nothing about it. */
+    @Test
+    void addTorrentOptionsAreIgnoredWhenTheTorrentIsAlreadyPresent(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer();
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        Label tv = engine.labels().create("tv");
+        byte[] bytes = torrentBytes("options-present.bin", fill(20, 23), announceUrl);
+        TorrentSession session = engine.addTorrent(bytes,
+                new TorrentEngine.AddOptions(List.of(), true, null)).session();
+
+        TorrentEngine.AddTorrentResult again = engine.addTorrent(bytes,
+                new TorrentEngine.AddOptions(List.of(tv.id()), false, new SeedingLimitOverride(1, 1)));
+
+        assertTrue(again.alreadyExisted());
+        assertSame(session, again.session());
+        assertTrue(session.labelIds().isEmpty());
+        assertEquals(SeedingLimitOverride.INHERIT, session.seedingLimitOverride());
+        assertEquals(TorrentState.STOPPED, session.state());
+    }
+
+    /** design_docs/0107: a qBittorrent client reads the first label as the category, so an
+     * ordinary label edit keeps it first; removing it makes the next one first. */
+    @Test
+    void setTorrentLabelsKeepsTheCurrentFirstLabelFirst(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer();
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        Label tv = engine.labels().create("tv");
+        Label hd = engine.labels().create("hd");
+        Label mine = engine.labels().create("mine");
+        TorrentSession session = engine.addTorrent(torrentBytes("labels-first.bin", fill(20, 24), announceUrl),
+                new TorrentEngine.AddOptions(List.of(tv.id(), hd.id()), true, null)).session();
+        InfoHash infoHash = session.metadata().infoHash();
+
+        engine.setTorrentLabels(infoHash, List.of(mine.id(), hd.id(), tv.id()));
+        assertEquals(List.of(tv.id(), mine.id(), hd.id()), session.labelIds());
+        assertEquals(tv.id() + "\n" + mine.id() + "\n" + hd.id() + "\n",
+                Files.readString(labelIdsMarker(tempDir, infoHash)));
+
+        engine.setTorrentLabels(infoHash, List.of(hd.id(), mine.id()));
+        assertEquals(List.of(hd.id(), mine.id()), session.labelIds());
+    }
+
     private static Settings proxySettings(boolean blockUnsupported) {
         return Settings.defaults().withProxy(true, "127.0.0.1", 1080, "", blockUnsupported);
     }

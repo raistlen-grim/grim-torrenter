@@ -2,6 +2,7 @@ package com.grimtorrenter.app;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -57,6 +58,13 @@ public class LoginThrottle {
 
     boolean isLockedOut() {
         return Instant.now().isBefore(lockedUntil.get());
+    }
+
+    /** Whole seconds until a new attempt can be made, at least 1 - for a Retry-After header. 1
+     * when the refusal was only another attempt being verified. */
+    long retryAfterSeconds() {
+        long millis = Duration.between(Instant.now(), lockedUntil.get()).toMillis();
+        return Math.max(1, (millis + 999) / 1000);
     }
 
     void recordFailure() {

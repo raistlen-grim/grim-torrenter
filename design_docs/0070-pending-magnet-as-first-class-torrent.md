@@ -174,3 +174,15 @@ tabs for no benefit.
   two outcomes an activity log needs to show; the moment-of-submission itself is already
   visible immediately via the synchronous REST response and the resulting list/snapshot entry,
   with nothing an events-log entry would add.
+
+## Addendum (2026-12-10): stopped pending magnets and add-time options
+
+[[0107-qbittorrent-compatible-api]] slice 1. A pending magnet now carries the labels, `stopped`
+flag and seeding-limit override its add asked for, persisted in its marker and applied when it
+resolves. A pending magnet can be paused (its fetch stops; it stays pending) and resumed (a fresh
+fetch with a fresh time budget). A stopped one reports a second pseudo-state,
+`METADATA_STOPPED`. See 0107's "As built" for the details. From 0107 slice 3 (2026-12-11), its
+labels can also be changed while it's pending (`setTorrentLabels`, and so the native
+`PUT …/labels`), without ending a fetch in progress. The web UI offers this too (2026-12-12): the row's Labels… item
+and the selection bar's Label button work on a pending magnet. Details, limits and recheck stay
+off until the metadata arrives.

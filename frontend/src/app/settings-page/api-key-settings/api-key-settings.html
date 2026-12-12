@@ -1,0 +1,75 @@
+<div class="settings-row">
+  <div class="settings-row-label">
+    <label for="apiKeyName">API keys</label>
+    <p class="settings-row-description">
+      For Sonarr, Radarr and Scryer, which connect to GrimTorrenter as a qBittorrent download
+      client. Give each app its own key, and enter it in the app's API Key field. A key is shown
+      once, when it's created. Keys only matter while "Require a password" is on, and they only
+      work for that connection, not for this page.
+    </p>
+    @if (error(); as message) {
+      <p class="settings-row-error" role="alert">{{ message }}</p>
+    }
+  </div>
+  <div class="settings-row-control api-key-controls">
+    @if (created(); as key) {
+      <div class="api-key-created" role="status">
+        <p class="api-key-created-note">
+          The key for <strong>{{ key.name }}</strong>. Copy it now - it won't be shown again.
+        </p>
+        <label for="createdApiKey" class="sr-only">New API key</label>
+        <input pInputText id="createdApiKey" class="api-key-value" [value]="key.key" readonly />
+        <div class="api-key-actions">
+          <p-button
+            [label]="copied() ? 'Copied' : 'Copy'"
+            icon="pi pi-copy"
+            size="small"
+            (onClick)="copyCreated()"
+          />
+          <p-button label="Done" size="small" [text]="true" (onClick)="dismissCreated()" />
+        </div>
+      </div>
+    }
+
+    <div class="api-key-create">
+      <input
+        pInputText
+        id="apiKeyName"
+        [formControl]="nameControl"
+        [attr.maxlength]="maxNameLength"
+        placeholder="Name, e.g. sonarr"
+        autocomplete="off"
+        (keydown.enter)="create()"
+      />
+      <p-button
+        label="Create key"
+        size="small"
+        [loading]="busy()"
+        [disabled]="nameControl.invalid || busy()"
+        (onClick)="create()"
+      />
+    </div>
+
+    @if (keys().length > 0) {
+      <ul class="api-key-list" aria-label="API keys">
+        @for (key of keys(); track key.id) {
+          <li class="api-key-item">
+            <span class="api-key-name">{{ key.name }}</span>
+            <span class="api-key-date tabular-nums">created {{ key.createdAt | date: 'mediumDate' }}</span>
+            <p-button
+              label="Revoke"
+              size="small"
+              severity="danger"
+              [text]="true"
+              [disabled]="busy()"
+              [ariaLabel]="'Revoke ' + key.name"
+              (onClick)="revoke(key)"
+            />
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="settings-row-description">No keys yet.</p>
+    }
+  </div>
+</div>

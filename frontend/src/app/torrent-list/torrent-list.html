@@ -25,7 +25,7 @@
 </p-dialog>
 
 <app-bulk-labels-dialog
-  [torrents]="labelableSelection()"
+  [torrents]="selectedTorrents()"
   [visible]="showBulkLabelsDialog()"
   (visibleChange)="showBulkLabelsDialog.set($event)"
 />
@@ -70,7 +70,7 @@
           severity="secondary"
           size="small"
           [outlined]="true"
-          [disabled]="labelableSelection().length === 0"
+          [disabled]="selectedTorrents().length === 0"
           (onClick)="showBulkLabelsDialog.set(true)"
         />
         <p-button

@@ -22,6 +22,8 @@ const TORRENT_STATE_DISPLAY: Record<TorrentState, StatusDisplay> = {
   ERROR: { icon: 'pi-exclamation-triangle', label: 'Error', tone: 'alarm' },
   // Not a real backend TorrentState - a pending magnet, see design_docs/0070.
   FETCHING_METADATA: { icon: 'pi-spin pi-spinner', label: 'Fetching metadata', tone: 'dim' },
+  // A pending magnet added or paused stopped - design_docs/0107.
+  METADATA_STOPPED: { icon: 'pi-pause', label: 'Paused, no metadata yet', tone: 'dim' },
 };
 
 export function torrentStateDisplay(state: TorrentState): StatusDisplay {

@@ -34,10 +34,19 @@ public final class TorrentStorage implements Closeable {
 
     private final List<FileSlice> slices;
     private final FileHandlePool pool;
+    private final Path contentPath;
 
-    private TorrentStorage(List<FileSlice> slices, FileHandlePool pool) {
+    private TorrentStorage(List<FileSlice> slices, FileHandlePool pool, Path contentPath) {
         this.slices = slices;
         this.pool = pool;
+        this.contentPath = contentPath;
+    }
+
+    /** Where the torrent's content is: the file itself for a single-file torrent, the torrent's
+     * own top-level directory for a multi-file one. What a qBittorrent client calls
+     * content_path (design_docs/0107). */
+    public Path contentPath() {
+        return contentPath;
     }
 
     /** For every caller that doesn't want a bounded file-handle budget - tests, mainly. See
@@ -59,11 +68,12 @@ public final class TorrentStorage implements Closeable {
      * files back. Call allocate() before the first read()/write(). See design_docs/0088. */
     public static TorrentStorage open(TorrentMetadata metadata, Path baseDirectory, FileHandlePool pool) {
         List<FileSlice> slices = new ArrayList<>();
+        Path contentPath = baseDirectory.resolve(metadata.name());
         switch (metadata) {
             case SingleFileTorrent single ->
-                    slices.add(new FileSlice(0, single.length(), baseDirectory.resolve(single.name())));
+                    slices.add(new FileSlice(0, single.length(), contentPath));
             case MultiFileTorrent multi -> {
-                Path torrentDir = baseDirectory.resolve(multi.name());
+                Path torrentDir = contentPath;
                 long offset = 0;
                 for (TorrentFile file : multi.files()) {
                     Path filePath = torrentDir;
@@ -76,7 +86,7 @@ public final class TorrentStorage implements Closeable {
             }
         }
         requireInside(baseDirectory, slices);
-        return new TorrentStorage(slices, pool);
+        return new TorrentStorage(slices, pool, contentPath);
     }
 
     /** Second line of defence behind MetainfoParser's own name/path checks: no file may resolve

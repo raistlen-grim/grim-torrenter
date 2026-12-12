@@ -1,0 +1,56 @@
+.api-key-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+
+.api-key-create,
+.api-key-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.api-key-created {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.api-key-created-note {
+  margin: 0;
+}
+
+.api-key-value {
+  font-family: ui-monospace, monospace;
+  width: 100%;
+}
+
+.api-key-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.api-key-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.api-key-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.api-key-date {
+  opacity: 0.7;
+  margin-right: auto;
+}
