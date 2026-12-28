@@ -1158,3 +1158,44 @@ Two calls in this doc were revisited in [[0099-engine-shared-helpers-and-hot-pat
   per-answer handling, and the copies had started to drift.
 - **The tracker and DHT magnet fetch loops are one loop**, `fetchMagnetMetadataThenAdd()`, fed
   by a per-path candidate source. The behaviour described above is unchanged.
+
+## Addendum (2026-12-29): no routing-table save after shutdown
+
+**Problem.** `TorrentEngineTest.refreshDhtRoutingTableRunsWithoutThrowingWhenDhtIsEnabled`
+failed now and then on CI with `DirectoryNotEmptyException` while JUnit deleted its temp
+directory. `refreshDhtRoutingTable()` runs the refresh and then `saveDhtRoutingTable()` on its
+own virtual thread. Below `MIN_HEALTHY_NODE_COUNT` the refresh is a full bootstrap, which waits
+on DNS and query timeouts for seconds. `shutdown()` did not wait for that thread or tell it to
+stop, so its save could land after `shutdown()` had returned. In the test that meant a file
+appearing in a directory being deleted. In a real run it meant a write to the config directory
+after the engine had reported itself stopped, with the table of a node that was already closed.
+
+**Decision.** `saveDhtRoutingTable()` takes `dhtSaveLock` (a `ReentrantLock`) and does nothing
+once `dhtSavesStopped` is set. `shutdown()` writes its final save under the same lock and sets
+the flag before releasing it. A save is therefore either finished before `shutdown()`'s own
+save starts, or it never writes.
+
+**Alternatives considered.**
+- *A volatile "shutting down" flag alone.* Leaves the check-then-write gap: the refresh thread
+  reads the flag, `shutdown()` runs to completion, then the thread writes.
+- *Joining the refresh thread in `shutdown()`.* The thread can be inside a DNS lookup that
+  ignores interruption, so the join needs a timeout, and after the timeout the late save is
+  back. It would also make shutdown slower for no gain over the lock.
+- *A longer sleep in the test.* Hides the race on a fast machine and leaves the late write.
+
+**Stability.** No new threads and nothing that grows. The lock is held for one small file
+write (the table is capped at 1280 contacts), so `shutdown()` waits at most that long for a
+save already in progress. It is never held across network I/O. Not on the hot path, and not
+`synchronized`, so a virtual thread blocked in the write is not pinned (0007). The refresh
+thread itself still runs to its own bounded end after shutdown; its queries fail fast once the
+socket is closed, and it no longer leaves anything behind.
+
+**Thin frontend.** No implication: nothing in the REST or WebSocket surface changes.
+
+**Testing.** `savingTheDhtRoutingTableAfterShutdownWritesNothing` shuts an engine down,
+removes the saved file and calls `saveDhtRoutingTable()` directly: the file must not come
+back. Deterministic, with no dependence on timing or the network.
+
+**Follow-up.** `shutdown()` also asked the maintenance scheduler to stop without waiting for
+a tick already running, the same shape of race. Fixed the same day; see
+[[0112-shutdown-waits-for-the-maintenance-tick]].

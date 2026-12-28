@@ -103,6 +103,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -244,6 +245,11 @@ public final class TorrentEngine {
     /** How long shutdown() waits, in total, for the sessions' background STOPPED announces. Kept
      * well under a container runtime's default 10s stop grace period. See design_docs/0081. */
     private static final Duration SHUTDOWN_ANNOUNCE_GRACE = Duration.ofSeconds(3);
+    /** How long shutdown() waits for a maintenance tick that is already running to finish
+     * before interrupting it. A tick normally takes milliseconds; this only bounds a stuck one.
+     * With SHUTDOWN_ANNOUNCE_GRACE and DhtNode.close()'s own 2s join, the worst case still fits
+     * a container runtime's default 10s stop grace period. See design_docs/0112. */
+    private static final Duration SHUTDOWN_MAINTENANCE_GRACE = Duration.ofSeconds(2);
 
     private final Path baseDownloadDirectory;
     /** Where all engine bookkeeping lives: engine-wide files (DHT node id and contacts, labels,
@@ -282,6 +288,15 @@ public final class TorrentEngine {
      * design_docs/0028); construction failure leaves this null and every DHT-dependent
      * code path below just skips DHT rather than failing the whole engine. */
     private final DhtNode dhtNode;
+    /** Serializes saveDhtRoutingTable() against shutdown()'s own final save, so a refresh
+     * tick still running on its virtual thread can't write into the config directory after
+     * shutdown() has returned. A ReentrantLock rather than synchronized because the holder
+     * does file I/O on a virtual thread; nowhere near the hot path either way
+     * (design_docs/0007). See design_docs/0028's 2026-12-29 addendum. */
+    private final ReentrantLock dhtSaveLock = new ReentrantLock();
+    /** Set, under dhtSaveLock, by shutdown() once its final save is written. Every later
+     * saveDhtRoutingTable() is then a no-op. Only read or written while holding the lock. */
+    private boolean dhtSavesStopped;
     /** True only when DHT was requested (enableDht) but createDhtNode() still returned null -
      * distinguishes "never asked for" (DISABLED) from "asked for, bind failed" (FAILED) for
      * serviceStatuses() below, since dhtNode alone can't tell those two apart. See
@@ -1255,11 +1270,36 @@ public final class TorrentEngine {
      * already has. Package-private, not private, purely so a test can call this directly
      * rather than waiting on the real dhtRefreshIntervalSeconds-second scheduler tick - same
      * spirit as checkSeedingLimits()/scanWatchFolder() above. See design_docs/0028's own
-     * 2026-08-30 addendum. */
+     * 2026-08-30 addendum.
+     *
+     * <p>Also a no-op once shutdown() has written its final save: a refresh tick can outlive
+     * shutdown() by seconds (a bootstrap retry waits on DNS and query timeouts), and its
+     * save must not land after the engine has reported itself stopped. See
+     * design_docs/0028's 2026-12-29 addendum. */
     void saveDhtRoutingTable() {
+        saveDhtRoutingTable(false);
+    }
+
+    /** finalSave is shutdown()'s own call: the last write, after which none follow. */
+    private void saveDhtRoutingTable(boolean finalSave) {
         if (dhtNode == null) {
             return;
         }
+        dhtSaveLock.lock();
+        try {
+            if (dhtSavesStopped) {
+                return;
+            }
+            writeDhtRoutingTable();
+            if (finalSave) {
+                dhtSavesStopped = true;
+            }
+        } finally {
+            dhtSaveLock.unlock();
+        }
+    }
+
+    private void writeDhtRoutingTable() {
         Path marker = configDirectory.resolve(DHT_KNOWN_NODES_MARKER_FILENAME);
         StringBuilder content = new StringBuilder();
         for (InetSocketAddress contact : dhtNode.knownContacts()) {
@@ -2439,7 +2479,7 @@ public final class TorrentEngine {
      * stays as the desired state for the next restore(), regardless of why the process
      * is exiting. */
     public void shutdown() {
-        maintenanceScheduler.shutdownNow();
+        stopMaintenance();
         List<TorrentSession> closed = List.copyOf(sessions.values());
         for (TorrentSession session : closed) {
             // A graceful exit shouldn't rely on the next periodic tick having already run -
@@ -2454,12 +2494,38 @@ public final class TorrentEngine {
             peerServer.close();
         }
         if (dhtNode != null) {
-            saveDhtRoutingTable();
+            saveDhtRoutingTable(true);
             dhtNode.close();
         }
         if (lsdService != null) {
             lsdService.close();
         }
+    }
+
+    /** Stops the maintenance scheduler and waits for a tick that is already running, so it
+     * can't write a marker, move a watch-folder file or add a session while (or after) the
+     * rest of shutdown() runs. No new tick starts once shutdown() is called. The running one
+     * gets SHUTDOWN_MAINTENANCE_GRACE to finish on its own, and is interrupted only if it
+     * overruns - interrupting first would turn every unlucky shutdown into a failed write and
+     * an ERROR in the log. See design_docs/0112. */
+    private void stopMaintenance() {
+        maintenanceScheduler.shutdown();
+        try {
+            if (!maintenanceScheduler.awaitTermination(SHUTDOWN_MAINTENANCE_GRACE.toMillis(), TimeUnit.MILLISECONDS)) {
+                LOG.log(System.Logger.Level.WARNING, "A maintenance task was still running after "
+                        + SHUTDOWN_MAINTENANCE_GRACE.toSeconds() + "s at shutdown - interrupting it");
+                maintenanceScheduler.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            maintenanceScheduler.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Package-private purely so a test can check shutdown() left no maintenance thread
+     * behind. */
+    boolean maintenanceStopped() {
+        return maintenanceScheduler.isTerminated();
     }
 
     /** Each close() above only *starts* its STOPPED announce (design_docs/0081), so they all run

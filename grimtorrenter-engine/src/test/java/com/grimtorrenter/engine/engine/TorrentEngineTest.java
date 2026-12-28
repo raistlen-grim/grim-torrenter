@@ -329,6 +329,38 @@ class TorrentEngineTest {
         }
     }
 
+    /** design_docs/0028's 2026-12-29 addendum. A refresh tick can still be running on its
+     * virtual thread when shutdown() returns (a bootstrap retry waits on DNS and query
+     * timeouts), and its save used to land afterwards - into a directory JUnit was already
+     * deleting, which is how this was found. Calls saveDhtRoutingTable() directly after
+     * shutdown() rather than racing a real refresh, so the check is deterministic. */
+    @Test
+    void savingTheDhtRoutingTableAfterShutdownWritesNothing(@TempDir Path tempDir) throws IOException {
+        TorrentEngine engine = new TorrentEngine(tempDir, 0, new NoOpListener(), true);
+        Path marker = tempDir.resolve(".grimtorrenter-dht-nodes");
+        engine.shutdown();
+        assertTrue(Files.exists(marker));
+        Files.delete(marker);
+
+        engine.saveDhtRoutingTable();
+
+        assertFalse(Files.exists(marker));
+    }
+
+    /** design_docs/0112. shutdown() used to ask the maintenance scheduler to stop without
+     * waiting for it, so its thread - and a tick it was in the middle of - could outlive the
+     * call. Checks the outcome (the thread is gone when shutdown() returns), not a race against
+     * a real tick, so it is deterministic. */
+    @Test
+    void shutdownLeavesNoMaintenanceThreadRunning(@TempDir Path tempDir) {
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        assertFalse(engine.maintenanceStopped());
+
+        engine.shutdown();
+
+        assertTrue(engine.maintenanceStopped());
+    }
+
     /** Known gap: this only covers RUNNING/DISABLED - there's no cheap, deterministic way to
      * force a real DHT/peer-server bind failure in a unit test today, so serviceStatuses()'s
      * FAILED branch (and the DHT_UNAVAILABLE/PEER_SERVER_UNAVAILABLE event recording that goes
