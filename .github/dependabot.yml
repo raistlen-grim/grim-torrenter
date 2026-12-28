@@ -20,9 +20,9 @@ updates:
         update-types: [minor, patch]
 
   # Angular packages release in lockstep and have to move together, so they get their own group.
-  # Angular majors (plus the typescript/vitest majors Angular pins) are ignored: a major is a
+  # Angular majors (plus the typescript major Angular pins) are ignored: a major is a
   # deliberate, manual upgrade via `ng update`, and single-package major bumps leave the tree
-  # unresolvable.
+  # unresolvable. See design_docs/0114.
   - package-ecosystem: npm
     directory: /frontend
     schedule:
@@ -39,11 +39,9 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@schematics/angular'
         update-types: ['version-update:semver-major']
-      # Majors that @angular/build 21 can't take: it peers on typescript >=5.9 <6.0 and vitest ^4.
-      # They move with the Angular 22 upgrade (TODO.md).
+      # @angular/build 22 peers on typescript >=6.0 <6.1, so the next major moves with Angular.
+      # (It accepts vitest ^4 or ^5, so vitest majors are no longer held back.)
       - dependency-name: 'typescript'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'vitest'
         update-types: ['version-update:semver-major']
 
   # Dockerfile base images. Major versions (Node, Java) are chosen deliberately and kept in step

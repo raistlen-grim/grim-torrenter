@@ -182,12 +182,15 @@ tracker never raise an item on their own; they appear as the reason inside one.
   UI did (`design_docs/0108`, stage 3). Fine at hundreds to low thousands of torrents; beyond
   that the snapshot size and the row count both grow with the library. Not needed yet.
 
-## Angular 22 (2026-12-28)
+## Angular 22: left over (2026-12-29)
 
-PrimeNG is gone: the UI was rebuilt on spartan/ui and Tailwind (`design_docs/0108`, `0109`), so
-the reason for staying on Angular 21 (`design_docs/0106`) no longer applies. The upgrade includes
-TypeScript 6.0, a check that `@spartan-ng/brain` supports Angular 22, and removing the `undici`
-override from `frontend/package.json` if it is no longer needed.
+Upgraded (`design_docs/0114`). Two things were left as they were:
+
+- `provideHttpClient(withXhr(), ...)` in `frontend/src/app/app.config.ts`. Angular 22's default
+  backend is `fetch`; `ng update` added `withXhr()` to keep the old one. Nothing here needs XHR
+  (no upload progress), so it can go once login, the 401 redirect and a `.torrent` upload have
+  been checked in a browser without it.
+- `vitest` 5. `@angular/build` 22 accepts it; Dependabot is no longer told to ignore it.
 
 ## UI rebuild: left over (2026-12-28)
 
