@@ -6,7 +6,7 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
-**The web UI was rebuilt from scratch (2026-12-28, branch `ui-rebuild`, not yet released).**
+**The web UI was rebuilt from scratch (2026-12-28, released as 0.11.0).**
 PrimeNG is gone; the UI is Angular 21 on spartan/ui and Tailwind, with its own identity, light
 and dark themes, and a layout that works on a phone. Its places are the Inbox (what needs you,
 decided by the server), the Library, a page per torrent, Add, Engine (health, throughput,
