@@ -31,6 +31,14 @@ Angular package or the Alpine/Temurin base would go unnoticed until someone look
    - `docker` at `/`, the Dockerfile's three base images. Major versions are ignored: the Node and
      Java majors are chosen deliberately and must match the release workflow's `node-version` and
      `java-version`, so moving them is a manual change to both places.
+     **The ignore rule does not cover the JDK inside the `maven` image's tag** (added
+     2026-12-29). Dependabot reads `3.9-eclipse-temurin-25` as version 3.9 and treats the rest
+     as a suffix it may change, so it proposed `-temurin-26` (merged 2026-10-26, unnoticed) and
+     then `-temurin-27`. The build stage is back on `maven:3.10.2-eclipse-temurin-25`: the code
+     compiles for Java 25 whatever JDK builds it, so a newer one adds nothing to the image, only
+     a build toolchain the tests never ran on. A pull request that changes the `temurin-NN` part
+     is closed by hand; no ignore pattern for it has been verified to work. The Node build stage
+     and both workflows moved to Node 24 the same day, see [[0114-angular-22]].
 
 Pull requests are reviewed and merged by hand like any other change. There is no pull-request CI
 yet, so a Dependabot pull request has had no tests run on it; it gets the same local build and

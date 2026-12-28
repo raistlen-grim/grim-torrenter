@@ -14,7 +14,9 @@ COPY frontend/ .
 RUN npx ng build --configuration production
 
 # ---- Backend build ----
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-26 AS backend-build
+# The JDK here is the one CI tests on and the runtime stage runs (25). Dependabot proposes newer
+# "-temurin-NN" tags as if they were minor updates; those are declined. See design_docs/0105.
+FROM --platform=$BUILDPLATFORM maven:3.10.2-eclipse-temurin-25 AS backend-build
 WORKDIR /build
 COPY pom.xml .
 COPY grimtorrenter-engine/pom.xml grimtorrenter-engine/pom.xml
