@@ -1,6 +1,5 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
 import java.io.IOException;
@@ -27,7 +26,7 @@ public class TestAuthResource implements QuarkusTestResourceLifecycleManager {
     public Map<String, String> start() {
         try {
             Files.createDirectories(TEST_CONFIG_DIRECTORY);
-            new ObjectMapper().writeValue(TEST_CONFIG_DIRECTORY.resolve("auth.json").toFile(), new StoredAuth(null));
+            TestJson.mapper().writeValue(TEST_CONFIG_DIRECTORY.resolve("auth.json").toFile(), new StoredAuth(null));
         } catch (IOException e) {
             throw new UncheckedIOException("Could not seed test auth store", e);
         }

@@ -1,7 +1,6 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import com.grimtorrenter.engine.events.EventType;
 import com.grimtorrenter.engine.events.InMemoryEventStore;
 import com.grimtorrenter.engine.metainfo.InfoHash;
@@ -64,12 +63,8 @@ class TorrentEventListenerTest {
 
     private static TorrentEventListener newListener(InMemoryEventStore eventStore) {
         TorrentEventListener listener = new TorrentEventListener();
-        // JavaTimeModule registered by hand, same as JsonLinesEventStoreTest's own
-        // objectMapper - the real CDI-managed ObjectMapper gets it via quarkus-rest-jackson's
-        // auto-registration, which this hand-built one doesn't get for free. Needed since
-        // TorrentView.from(session) (broadcast() below) serializes an Instant addedAt
-        // (design_docs/0057); a bare ObjectMapper() throws on that with no module for it.
-        listener.objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        // Hand-built, as CDI isn't running here - see TestJson.
+        listener.objectMapper = TestJson.mapper();
         listener.eventStore = eventStore;
         listener.broadcaster = new WebSocketBroadcaster();
         return listener;

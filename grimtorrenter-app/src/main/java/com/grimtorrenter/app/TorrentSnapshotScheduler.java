@@ -1,7 +1,7 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.grimtorrenter.engine.engine.TorrentEngine;
 import com.grimtorrenter.engine.settings.SettingsStore;
 import io.quarkus.scheduler.Scheduled;
@@ -77,7 +77,7 @@ public class TorrentSnapshotScheduler {
             // cost this tick its snapshot.
             broadcaster.broadcast(objectMapper.writeValueAsString(
                     new TorrentEventMessage("attention", attentionService.report())));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize torrent snapshot", e);
         }
     }

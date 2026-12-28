@@ -1,7 +1,7 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.grimtorrenter.engine.events.EventStore;
 import com.grimtorrenter.engine.events.LibraryEvent;
 import com.grimtorrenter.engine.settings.SettingsStore;
@@ -98,7 +98,8 @@ public class JsonLinesEventStore implements EventStore {
     private void broadcast(LibraryEvent event) {
         try {
             broadcaster.broadcast(objectMapper.writeValueAsString(new TorrentEventMessage("event", event)));
-        } catch (JsonProcessingException | RuntimeException e) {
+        } catch (RuntimeException e) {
+            // Includes Jackson's own JacksonException, unchecked since Jackson 3.
             Log.errorf(e, "Could not push %s event to connected clients", event.type());
         }
     }
@@ -135,7 +136,7 @@ public class JsonLinesEventStore implements EventStore {
                 LibraryEvent event;
                 try {
                     event = objectMapper.readValue(line, LibraryEvent.class);
-                } catch (IOException e) {
+                } catch (JacksonException e) {
                     Log.warnf("Skipping unreadable event on line %d of %s: %s", i + 1, file, e.getMessage());
                     continue;
                 }

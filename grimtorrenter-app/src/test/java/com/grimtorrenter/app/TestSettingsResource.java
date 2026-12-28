@@ -1,6 +1,5 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.grimtorrenter.engine.settings.Settings;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
@@ -29,7 +28,7 @@ public class TestSettingsResource implements QuarkusTestResourceLifecycleManager
     public Map<String, String> start() {
         try {
             Files.createDirectories(TEST_CONFIG_DIRECTORY);
-            new ObjectMapper().writeValue(
+            TestJson.mapper().writeValue(
                     TEST_CONFIG_DIRECTORY.resolve("settings.json").toFile(), new Settings(false, false, 0, 0));
         } catch (IOException e) {
             throw new UncheckedIOException("Could not seed test settings", e);

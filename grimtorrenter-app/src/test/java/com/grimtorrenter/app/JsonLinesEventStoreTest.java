@@ -1,7 +1,5 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.grimtorrenter.engine.events.EventType;
 import com.grimtorrenter.engine.events.LibraryEvent;
 import com.grimtorrenter.engine.settings.InMemorySettingsStore;
@@ -31,7 +29,7 @@ class JsonLinesEventStoreTest {
         JsonLinesEventStore store = new JsonLinesEventStore();
         store.directories = AppDirectories.of(configDirectory.resolve("downloads"), configDirectory, configDirectory.resolve("watch"));
         store.broadcaster = new WebSocketBroadcaster();
-        store.objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        store.objectMapper = TestJson.mapper();
         store.settingsStore = new InMemorySettingsStore(settingsWithRetention(retentionDays));
         store.init();
         return store;

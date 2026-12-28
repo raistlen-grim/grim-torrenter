@@ -1,6 +1,5 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.grimtorrenter.engine.mse.EncryptionMode;
 import com.grimtorrenter.engine.settings.Settings;
 import org.junit.jupiter.api.Test;
@@ -24,7 +23,7 @@ class JsonSettingsStoreTest {
     private static JsonSettingsStore createStore(Path configDirectory) {
         JsonSettingsStore store = new JsonSettingsStore();
         store.directories = AppDirectories.of(configDirectory.resolve("downloads"), configDirectory, configDirectory.resolve("watch"));
-        store.objectMapper = new ObjectMapper();
+        store.objectMapper = TestJson.mapper();
         store.init();
         return store;
     }
@@ -39,7 +38,7 @@ class JsonSettingsStoreTest {
 
     @Test
     void loadsAnExistingSettingsFileInsteadOfOverwritingIt(@TempDir Path tempDir) throws IOException {
-        new ObjectMapper().writeValue(tempDir.resolve("settings.json").toFile(), new Settings(false, false, 0, 0));
+        TestJson.mapper().writeValue(tempDir.resolve("settings.json").toFile(), new Settings(false, false, 0, 0));
 
         JsonSettingsStore store = createStore(tempDir);
 
@@ -80,7 +79,7 @@ class JsonSettingsStoreTest {
         store.update(new Settings(false, true, 0, 0));
 
         assertEquals(new Settings(false, true, 0, 0), store.current());
-        Settings onDisk = new ObjectMapper().readValue(tempDir.resolve("settings.json").toFile(), Settings.class);
+        Settings onDisk = TestJson.mapper().readValue(tempDir.resolve("settings.json").toFile(), Settings.class);
         assertEquals(new Settings(false, true, 0, 0), onDisk);
     }
 

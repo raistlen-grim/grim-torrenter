@@ -1,6 +1,7 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -39,8 +40,8 @@ final class AtomicJsonFile {
         if (Files.exists(file)) {
             try {
                 return objectMapper.readValue(file.toFile(), type);
-            } catch (IOException e) {
-                throw new UncheckedIOException("Could not read " + file, e);
+            } catch (JacksonException e) {
+                throw new UncheckedIOException("Could not read " + file, asIoException(e));
             }
         }
         T seeded = seed.get();
@@ -61,6 +62,8 @@ final class AtomicJsonFile {
             Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write " + target, e);
+        } catch (JacksonException e) {
+            throw new UncheckedIOException("Could not write " + target, asIoException(e));
         } finally {
             if (temp != null) {
                 try {
@@ -70,6 +73,14 @@ final class AtomicJsonFile {
                 }
             }
         }
+    }
+
+    /** Jackson 3 reports both bad JSON and a failed read or write of the file as an unchecked
+     * JacksonException (an I/O failure arrives with the IOException as its cause). Callers of
+     * this class have always been promised an UncheckedIOException, so this keeps that promise.
+     * See design_docs/0113. */
+    private static IOException asIoException(JacksonException e) {
+        return e.getCause() instanceof IOException io ? io : new IOException(e.getMessage(), e);
     }
 
     /** Best-effort; also used on an existing auth.json written before this was owner-only. */

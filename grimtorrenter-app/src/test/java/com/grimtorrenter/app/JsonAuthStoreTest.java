@@ -1,6 +1,5 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,7 +24,7 @@ class JsonAuthStoreTest {
         JsonAuthStore store = new JsonAuthStore();
         store.directories = AppDirectories.of(configDirectory.resolve("downloads"), configDirectory, configDirectory.resolve("watch"));
         store.bootstrapPassword = Optional.ofNullable(bootstrapPassword);
-        store.objectMapper = new ObjectMapper();
+        store.objectMapper = TestJson.mapper();
         store.init();
         return store;
     }
@@ -73,7 +72,7 @@ class JsonAuthStoreTest {
      * since changed through the app. */
     @Test
     void ignoresTheBootstrapPasswordOnceAuthFileAlreadyExists(@TempDir Path tempDir) throws IOException {
-        new ObjectMapper().writeValue(
+        TestJson.mapper().writeValue(
                 tempDir.resolve("auth.json").toFile(), new StoredAuth(PasswordHasher.hash("already set")));
 
         JsonAuthStore store = createStore(tempDir, "bootstrap-password");
@@ -89,7 +88,7 @@ class JsonAuthStoreTest {
         store.setPassword("a new password");
 
         assertTrue(store.verify("a new password"));
-        StoredAuth onDisk = new ObjectMapper().readValue(tempDir.resolve("auth.json").toFile(), StoredAuth.class);
+        StoredAuth onDisk = TestJson.mapper().readValue(tempDir.resolve("auth.json").toFile(), StoredAuth.class);
         assertTrue(PasswordHasher.matches("a new password", onDisk.passwordHash()));
     }
 

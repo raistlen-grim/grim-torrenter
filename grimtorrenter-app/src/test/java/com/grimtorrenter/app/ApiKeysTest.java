@@ -1,7 +1,5 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.grimtorrenter.engine.settings.InMemorySettingsStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,7 +22,7 @@ class ApiKeysTest {
         store.directories = AppDirectories.of(configDirectory.resolve("downloads"), configDirectory,
                 configDirectory.resolve("watch"));
         store.bootstrapPassword = Optional.empty();
-        store.objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        store.objectMapper = TestJson.mapper();
         store.init();
         return store;
     }

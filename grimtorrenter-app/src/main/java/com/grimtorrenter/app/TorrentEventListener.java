@@ -1,7 +1,7 @@
 package com.grimtorrenter.app;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.grimtorrenter.engine.events.EventStore;
 import com.grimtorrenter.engine.events.EventType;
 import com.grimtorrenter.engine.events.LibraryEvent;
@@ -98,7 +98,7 @@ public class TorrentEventListener implements TorrentSessionListener {
     private void broadcast(TorrentEventMessage message) {
         try {
             broadcaster.broadcast(objectMapper.writeValueAsString(message));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize torrent event", e);
         }
     }
