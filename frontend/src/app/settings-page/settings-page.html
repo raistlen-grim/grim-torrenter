@@ -1,81 +1,181 @@
-<p-toast />
-<p-confirmDialog />
+<div class="flex flex-col gap-5">
+  <h1 class="font-display text-3xl font-bold">Settings</h1>
 
-<h1 class="display-font">Settings</h1>
+  @if (loadFailed()) {
+    <div class="bg-attention-surface flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border p-4" role="alert">
+      <p class="min-w-0 flex-[1_1_16rem]">The settings could not be loaded.</p>
+      <button hlmBtn variant="outline" class="h-11 px-4" (click)="load()">Try again</button>
+    </div>
+  }
 
-@if (form(); as settingsForm) {
-  <div class="settings-layout blueprint">
-    <i class="corner tl" aria-hidden="true"></i><i class="corner tr" aria-hidden="true"></i><i class="corner bl" aria-hidden="true"></i><i class="corner br" aria-hidden="true"></i>
-
-    <nav class="settings-nav" aria-label="Settings sections">
-      @for (group of groups; track group.key) {
+  @if (form(); as form) {
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Settings group">
+      @for (group of groups; track group.id) {
         <button
           type="button"
-          class="nav-item"
-          [class.active]="activeGroup() === group.key"
-          (click)="activeGroup.set(group.key)"
+          [attr.aria-pressed]="activeId() === group.id"
+          class="border-input bg-card aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:ring-ring/50 h-10 rounded-full border px-3.5 text-sm font-medium outline-none focus-visible:ring-3"
+          (click)="activeId.set(group.id)"
         >
-          <i class="pi {{ group.icon }}" aria-hidden="true"></i>
           {{ group.label }}
         </button>
       }
-    </nav>
-
-    <div class="settings-content page-frame">
-      <div class="settings-group-heading">
-        <h2 class="display-font">{{ activeGroupDef().label }}</h2>
-        <p class="settings-group-hint">{{ activeGroupDef().hint }}</p>
-      </div>
-
-      <div [hidden]="activeGroup() !== 'appearance'">
-        <app-appearance-settings [form]="settingsForm.controls.appearance" />
-      </div>
-      <div [hidden]="activeGroup() !== 'network'">
-        <app-network-settings [form]="settingsForm.controls.network" />
-      </div>
-      <div [hidden]="activeGroup() !== 'blocklist'">
-        <app-blocklist-settings [form]="settingsForm.controls.blocklist" />
-      </div>
-      <div [hidden]="activeGroup() !== 'proxy'">
-        <app-proxy-settings [form]="settingsForm.controls.proxy" />
-      </div>
-      <div [hidden]="activeGroup() !== 'rateLimiting'">
-        <app-rate-limit-settings [form]="settingsForm.controls.rateLimiting" />
-      </div>
-      <div [hidden]="activeGroup() !== 'seeding'">
-        <app-seeding-settings [form]="settingsForm.controls.seeding" />
-      </div>
-      <div [hidden]="activeGroup() !== 'eventLog'">
-        <app-event-log-settings [form]="settingsForm.controls.eventLog" />
-      </div>
-      <div [hidden]="activeGroup() !== 'watchFolder'">
-        <app-watch-folder-settings [form]="settingsForm.controls.watchFolder" />
-      </div>
-      <div [hidden]="activeGroup() !== 'magnetFetch'">
-        <app-magnet-fetch-settings [form]="settingsForm.controls.magnetFetch" />
-      </div>
-      <div [hidden]="activeGroup() !== 'security'">
-        <app-security-settings [form]="settingsForm.controls.security" />
-      </div>
     </div>
-  </div>
 
-  <div class="save-bar">
-    <p-button
-      label="Save"
-      [disabled]="settingsForm.pristine || settingsForm.invalid || saving()"
-      [loading]="saving()"
-      (onClick)="save()"
-    />
-    @if (settingsForm.dirty && !saving()) {
-      <span class="unsaved-hint">Unsaved changes</span>
-    }
-  </div>
-} @else if (loadFailed()) {
-  <p class="loading-hint">
-    Couldn't load settings.
-    <p-button label="Retry" severity="secondary" size="small" (onClick)="load()" />
-  </p>
-} @else {
-  <p class="loading-hint">Loading settings…</p>
-}
+    <form class="flex flex-col gap-5" [formGroup]="form" (ngSubmit)="save()">
+      <section class="bg-card rounded-xl border" aria-labelledby="groupHeading">
+        <div class="flex flex-col gap-1 px-4 pt-4 pb-3">
+          <h2 id="groupHeading" class="font-display text-lg font-bold">{{ active().label }}</h2>
+          <p class="text-muted-foreground text-sm">{{ active().hint }}</p>
+        </div>
+
+        <div class="divide-border-soft divide-y border-t">
+          @for (field of active().fields; track field.key) {
+            @if (shown(field)) {
+              <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3.5">
+                <div class="flex min-w-0 flex-[1_1_18rem] flex-col gap-0.5">
+                  <label class="font-semibold" [for]="field.key" [id]="field.key + '-label'">{{ field.label }}</label>
+                  @if (field.hint) {
+                    <p class="text-muted-foreground text-sm" [id]="field.key + '-hint'">{{ field.hint }}</p>
+                  }
+                  @if (error(field); as message) {
+                    <p class="text-destructive text-sm" role="alert">{{ message }}</p>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  @switch (field.kind) {
+                    @case ('toggle') {
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        class="app-switch"
+                        [id]="field.key"
+                        [formControlName]="field.key"
+                        [attr.aria-describedby]="field.hint ? field.key + '-hint' : null"
+                      />
+                    }
+                    @case ('optionalNumber') {
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        class="app-switch"
+                        [formControlName]="switchName(field)"
+                        [attr.aria-label]="field.label + ', on or off'"
+                      />
+                      @if (on(field)) {
+                        <input
+                          hlmInput
+                          type="number"
+                          class="h-11 w-28"
+                          [id]="field.key"
+                          [formControlName]="field.key"
+                          [attr.min]="field.min"
+                          [attr.step]="field.step ?? 1"
+                          [attr.aria-describedby]="field.hint ? field.key + '-hint' : null"
+                        />
+                        <span class="text-muted-foreground text-sm">{{ field.unit }}</span>
+                      } @else {
+                        <span class="text-muted-foreground text-sm">Off</span>
+                      }
+                    }
+                    @case ('number') {
+                      <input
+                        hlmInput
+                        type="number"
+                        class="h-11 w-28"
+                        [id]="field.key"
+                        [formControlName]="field.key"
+                        [attr.min]="field.min"
+                        [attr.step]="field.step ?? 1"
+                        [attr.aria-describedby]="field.hint ? field.key + '-hint' : null"
+                      />
+                      @if (field.unit) {
+                        <span class="text-muted-foreground text-sm">{{ field.unit }}</span>
+                      }
+                    }
+                    @case ('select') {
+                      <select
+                        class="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-md border px-3 text-sm outline-none focus-visible:ring-3"
+                        [id]="field.key"
+                        [formControlName]="field.key"
+                        [attr.aria-describedby]="field.hint ? field.key + '-hint' : null"
+                        (change)="onThemeChange(field)"
+                      >
+                        @for (option of field.options; track option.value) {
+                          <option [value]="option.value">{{ option.label }}</option>
+                        }
+                      </select>
+                    }
+                    @case ('time') {
+                      <input
+                        hlmInput
+                        type="time"
+                        class="h-11 w-32"
+                        [id]="field.key"
+                        [formControlName]="field.key"
+                        [attr.aria-describedby]="field.hint ? field.key + '-hint' : null"
+                      />
+                    }
+                    @case ('text') {
+                      <input
+                        hlmInput
+                        type="text"
+                        class="h-11 w-72 max-w-full"
+                        autocomplete="off"
+                        spellcheck="false"
+                        [id]="field.key"
+                        [formControlName]="field.key"
+                        [attr.aria-describedby]="field.hint ? field.key + '-hint' : null"
+                      />
+                    }
+                  }
+                </div>
+              </div>
+            }
+          }
+        </div>
+
+        @switch (activeId()) {
+          @case ('security') {
+            <app-security-extras (passwordSetChange)="onPasswordSet($event)" />
+          }
+          @case ('proxy') {
+            <app-proxy-extras [unsaved]="form.dirty" />
+          }
+          @case ('blocklist') {
+            <app-blocklist-extras />
+          }
+        }
+      </section>
+
+      <!-- Sticks above the phone bottom bar (bottom-16) and at the window's foot on wide screens. -->
+      <div class="bg-popover sticky bottom-16 z-10 flex flex-wrap items-center gap-2 rounded-xl border p-3 shadow-lg md:bottom-4">
+        <span class="text-muted-foreground mr-auto px-1 text-sm" aria-live="polite">
+          {{ form.dirty ? 'You have unsaved changes, in any group.' : 'No changes to save.' }}
+        </span>
+        <button hlmBtn variant="ghost" type="button" class="h-11 px-4" [disabled]="!form.dirty || saving()" (click)="discard()">
+          Discard
+        </button>
+        <button hlmBtn type="submit" class="h-11 px-5" [disabled]="!form.dirty || saving()">
+          {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <hlm-alert-dialog #leaveDialog="hlmAlertDialog" (closed)="answerLeave(false)">
+    <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+      <hlm-alert-dialog-header>
+        <h2 hlmAlertDialogTitle>Leave without saving?</h2>
+        <p hlmAlertDialogDescription>Your changes to the settings will be lost.</p>
+      </hlm-alert-dialog-header>
+      <hlm-alert-dialog-footer>
+        <button hlmAlertDialogCancel class="h-11 px-4">Stay</button>
+        <button hlmAlertDialogAction variant="destructive" class="h-11 px-4" (click)="answerLeave(true); ctx.close()">
+          Leave
+        </button>
+      </hlm-alert-dialog-footer>
+    </hlm-alert-dialog-content>
+  </hlm-alert-dialog>
+</div>

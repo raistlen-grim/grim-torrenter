@@ -1,0 +1,114 @@
+<div
+  class="flex flex-col gap-6"
+  (dragover)="onDragOver($event)"
+  (dragleave)="dragging.set(false)"
+  (drop)="onDrop($event)"
+>
+  <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+    <h1 class="font-display text-3xl font-bold">Add torrents</h1>
+    <a hlmBtn variant="ghost" routerLink="/library" class="h-11 px-4">Cancel</a>
+  </div>
+
+  <section class="flex flex-col gap-2" aria-labelledby="filesHeading">
+    <h2 id="filesHeading" class="font-display text-lg font-bold">Torrent files</h2>
+    <div
+      class="bg-card flex flex-col items-start gap-3 rounded-xl border-2 border-dashed p-6"
+      [class.border-primary]="dragging()"
+      [class.bg-accent]="dragging()"
+    >
+      <p class="text-muted-foreground">Drop .torrent files anywhere on this page, as many as you like.</p>
+      <!-- The real file input is visually hidden; the button opens it, so keyboard and
+           screen-reader users get an ordinary button. -->
+      <input
+        #fileInput
+        type="file"
+        accept=".torrent"
+        multiple
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        (change)="onFilesPicked(fileInput)"
+      />
+      <button hlmBtn variant="outline" type="button" class="h-11 px-4" (click)="fileInput.click()">
+        Choose files
+      </button>
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-2">
+    <label for="magnets" class="font-display text-lg font-bold">Magnet links</label>
+    <p id="magnetsHelp" class="text-muted-foreground text-sm">One link per line.</p>
+    <textarea
+      id="magnets"
+      rows="4"
+      spellcheck="false"
+      autocomplete="off"
+      aria-describedby="magnetsHelp"
+      placeholder="magnet:?xt=urn:btih:…"
+      class="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 rounded-md border px-3 py-2.5 font-mono text-sm outline-none focus-visible:ring-3"
+      [value]="magnetText()"
+      (input)="onMagnetInput($any($event.target).value)"
+    ></textarea>
+  </section>
+
+  @if (rows().length > 0) {
+    <section class="bg-card rounded-xl border" aria-labelledby="readyHeading">
+      <h2 id="readyHeading" class="font-display px-4 pt-4 pb-2 text-lg font-bold">Ready to add</h2>
+      <ul class="divide-border-soft divide-y">
+        @for (row of rows(); track row.id) {
+          <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+            <span class="flex min-w-0 flex-[1_1_16rem] flex-col gap-0.5">
+              <span class="font-semibold wrap-anywhere">{{ row.name }}</span>
+              <span
+                class="text-sm"
+                [class.text-muted-foreground]="row.tone === 'normal'"
+                [class.text-attention]="row.tone === 'skip'"
+                [class.text-destructive]="row.tone === 'failed'"
+              >
+                {{ row.note }}
+              </span>
+            </span>
+            @if (row.fileId; as fileId) {
+              <button
+                hlmBtn
+                variant="ghost"
+                type="button"
+                class="h-11 px-3"
+                [disabled]="adding()"
+                [attr.aria-label]="'Leave out ' + row.name"
+                (click)="leaveOut(fileId)"
+              >
+                Leave out
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (labels().length > 0) {
+    <div class="flex flex-wrap items-center gap-3">
+      <label for="addLabel" class="text-sm font-medium">Label</label>
+      <select
+        id="addLabel"
+        class="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-md border px-3 text-sm outline-none focus-visible:ring-3"
+        (change)="labelId.set($any($event.target).value)"
+      >
+        <option value="" [selected]="labelId() === ''">None</option>
+        @for (label of labels(); track label.id) {
+          <option [value]="label.id" [selected]="labelId() === label.id">{{ label.name }}</option>
+        }
+      </select>
+    </div>
+  }
+
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <button hlmBtn type="button" class="h-11 px-5" [disabled]="adding() || addCount() === 0" (click)="add()">
+      {{ adding() ? 'Adding…' : addLabel() }}
+    </button>
+    @if (skipNote()) {
+      <span class="text-muted-foreground text-sm">{{ skipNote() }}</span>
+    }
+  </div>
+</div>

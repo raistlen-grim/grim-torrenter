@@ -32,9 +32,8 @@ describe('App', () => {
     stubMatchMedia();
     await TestBed.configureTestingModule({
       imports: [App],
-      // App now composes AppHeader/AppFooter (design_docs/0043), which each inject
-      // HttpClient via DhtService/SystemService - provideHttpClientTesting stops their
-      // polling from making real network calls during this test.
+      // App asks AuthService for the auth status as it starts - provideHttpClientTesting stops
+      // that from making a real network call during this test.
       providers: [
         provideRouter([]),
         provideHttpClient(),

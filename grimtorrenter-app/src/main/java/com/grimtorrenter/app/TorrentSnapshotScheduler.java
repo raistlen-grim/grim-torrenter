@@ -30,6 +30,9 @@ public class TorrentSnapshotScheduler {
     @Inject
     WebSocketBroadcaster broadcaster;
 
+    @Inject
+    AttentionService attentionService;
+
     /** SKIP (not the default PROCEED) so a slow tick - e.g. broadcast() blocked on a
      * connection that never responds - can't overlap with the next one and pile up
      * worker threads. Defense in depth: broadcast() itself is non-blocking now (see its
@@ -69,6 +72,11 @@ public class TorrentSnapshotScheduler {
             // same object GET /api/stats/transfer returns.
             broadcaster.broadcast(objectMapper.writeValueAsString(new TorrentEventMessage("transfer",
                     TransferView.from(torrentEngine.globalTransfer(), torrentEngine.listTorrents()))));
+            // What needs the user (design_docs/0110) - the same object GET /api/attention returns,
+            // so a client's count is live without polling. Last, so a failure building it can't
+            // cost this tick its snapshot.
+            broadcaster.broadcast(objectMapper.writeValueAsString(
+                    new TorrentEventMessage("attention", attentionService.report())));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to serialize torrent snapshot", e);
         }

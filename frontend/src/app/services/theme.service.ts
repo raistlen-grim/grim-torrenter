@@ -6,14 +6,10 @@ import { SettingsService } from './settings.service';
 type ResolvedTheme = 'light' | 'dark';
 
 /**
- * Applies the light/dark theme by setting `data-theme` on `<html>` - both PrimeNG (via
- * `darkModeSelector: '[data-theme="dark"]'` in app.config.ts) and this app's own tokens
- * (styles.scss) key off that same attribute, so there's exactly one thing to keep in sync
- * rather than two separate dark-mode mechanisms. `SYSTEM` is never written to the attribute
- * itself - it's resolved here, live, via `matchMedia`, into a concrete `light`/`dark` value,
- * since the attribute-selector form of `darkModeSelector` (needed so an explicit LIGHT/DARK
- * override can actually override the OS) can't also fall back to a media query the way
- * PrimeNG's own `'system'` option does.
+ * Applies the light/dark theme by setting a `dark` class on `<html>` - this app's tokens
+ * (src/theme/tokens.css) and spartan/ui's `dark:` variant both key off that class, so there is
+ * one thing to keep in sync. `SYSTEM` is resolved here, live, via `matchMedia`, into a concrete
+ * light/dark value, so an explicit LIGHT/DARK choice can override the OS. See design_docs/0109.
  *
  * Started eagerly by App's constructor injecting it, rather than on first use elsewhere, since
  * the whole point is applying the right theme before the user sees anything.
@@ -33,8 +29,13 @@ export class ThemeService {
 
   /** Mirrors whichever of the three the user has picked - the confirmed backend value once
    * the initial GET resolves, and live-previewed values from the settings page's own selector
-   * before Save (see preview()). Read by AppearanceSettings to initialize its form control. */
+   * before Save (see preview()). */
   readonly preference = signal<ThemePreference>('SYSTEM');
+
+  /** The theme actually on screen. For the few things that can't follow the `dark` class on
+   * their own and need telling (the toaster). */
+  private readonly _resolved = signal<ResolvedTheme>('light');
+  readonly resolved = this._resolved.asReadonly();
 
   constructor() {
     this.applyResolved(this.resolve('SYSTEM'));
@@ -69,6 +70,7 @@ export class ThemeService {
   }
 
   private applyResolved(resolved: ResolvedTheme): void {
-    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.classList.toggle('dark', resolved === 'dark');
+    this._resolved.set(resolved);
   }
 }
