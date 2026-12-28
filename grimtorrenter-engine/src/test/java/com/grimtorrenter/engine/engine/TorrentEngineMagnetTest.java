@@ -7,6 +7,7 @@ import com.grimtorrenter.engine.bencode.BencodeEncoder;
 import com.grimtorrenter.engine.events.EventType;
 import com.grimtorrenter.engine.events.InMemoryEventStore;
 import com.grimtorrenter.engine.events.LibraryEvent;
+import com.grimtorrenter.engine.label.Label;
 import com.grimtorrenter.engine.magnet.MagnetLink;
 import com.grimtorrenter.engine.metadata.MetadataData;
 import com.grimtorrenter.engine.metadata.UtMetadataCodec;
@@ -18,6 +19,7 @@ import com.grimtorrenter.engine.peerwire.PeerWireCodec;
 import com.grimtorrenter.engine.settings.InMemorySettingsStore;
 import com.grimtorrenter.engine.settings.Settings;
 import com.grimtorrenter.engine.storage.FileHandlePool;
+import com.grimtorrenter.engine.torrent.SeedingLimitOverride;
 import com.grimtorrenter.engine.torrent.TorrentSession;
 import com.grimtorrenter.engine.torrent.TorrentSessionListener;
 import com.grimtorrenter.engine.torrent.TorrentState;
@@ -41,6 +43,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -54,6 +57,9 @@ class TorrentEngineMagnetTest {
 
     private HttpServer trackerServer;
     private ServerSocket peerServerSocket;
+    /** Announces startFakeTrackerServer(List) has answered - lets a test prove a stopped magnet
+     * never announces. */
+    private final AtomicInteger announceHits = new AtomicInteger();
 
     @AfterEach
     void tearDown() throws IOException {
@@ -105,6 +111,7 @@ class TorrentEngineMagnetTest {
         trackerServer = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         byte[] body = BencodeEncoder.encode(trackerResponse(peerPorts));
         trackerServer.createContext("/announce", exchange -> {
+            announceHits.incrementAndGet();
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
@@ -397,6 +404,136 @@ class TorrentEngineMagnetTest {
         } finally {
             engine.shutdown();
         }
+    }
+
+    /** design_docs/0107: a magnet added stopped stays pending with its options, never
+     * announces, and survives a restart that way. Resumed, it fetches and the resolved torrent
+     * carries the labels and limits the add asked for. */
+    @Test
+    void aMagnetAddedStoppedFetchesNothingUntilResumedThenKeepsItsOptions(@TempDir Path tempDir) throws Exception {
+        byte[] infoDictBytes = realInfoDictBytes("stopped-magnet.bin");
+        InfoHash infoHash = InfoHash.of(sha1(infoDictBytes));
+        int peerPort = startFakePeerServer(infoHash, infoDictBytes);
+        String announceUrl = startFakeTrackerServer(List.of(peerPort));
+        MagnetLink magnet = new MagnetLink(infoHash, "stopped-magnet.bin", List.of(announceUrl));
+        TorrentEngine firstEngine = newEngine(tempDir);
+        Label tv = firstEngine.labels().create("tv");
+        SeedingLimitOverride limits = new SeedingLimitOverride(1.5, 120);
+
+        TorrentEngine.AddMagnetResult result = firstEngine.addMagnet(magnet,
+                new TorrentEngine.AddOptions(List.of(tv.id()), true, limits));
+
+        assertFalse(result.alreadyExisted());
+        assertTrue(result.pending().stopped());
+        assertEquals(List.of(tv.id()), result.pending().labelIds());
+        Thread.sleep(300);
+        assertEquals(0, announceHits.get());
+        assertTrue(firstEngine.getTorrent(infoHash).isEmpty());
+
+        TorrentEngine engine = newEngine(tempDir);
+        engine.restore();
+        TorrentEngine.PendingMagnet restored = engine.getPendingMagnet(infoHash).orElseThrow();
+        assertTrue(restored.stopped());
+        assertEquals(List.of(tv.id()), restored.labelIds());
+        assertEquals(limits, restored.seedingLimitOverride());
+        Thread.sleep(300);
+        assertEquals(0, announceHits.get());
+
+        assertTrue(engine.resumeTorrent(infoHash));
+
+        TorrentSession session = awaitTorrent(engine, infoHash);
+        assertEquals(List.of(tv.id()), session.labelIds());
+        assertEquals(limits, session.seedingLimitOverride());
+        assertTrue(engine.getPendingMagnet(infoHash).isEmpty());
+        session.stop();
+    }
+
+    /** Pausing a pending magnet is idempotent and reported as found; an unknown hash isn't. */
+    @Test
+    void pausingAStoppedPendingMagnetIsANoOpAndUnknownHashesAreNotFound(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer(List.of());
+        InfoHash infoHash = InfoHash.of(fill(20, 40));
+        TorrentEngine engine = newEngine(tempDir);
+        engine.addMagnet(new MagnetLink(infoHash, "paused", List.of(announceUrl)),
+                new TorrentEngine.AddOptions(List.of(), true, null));
+
+        assertTrue(engine.pauseTorrent(infoHash));
+        assertTrue(engine.getPendingMagnet(infoHash).orElseThrow().stopped());
+        assertFalse(engine.pauseTorrent(InfoHash.of(fill(20, 41))));
+        assertFalse(engine.resumeTorrent(InfoHash.of(fill(20, 41))));
+    }
+
+    /** Deleting a label strips it from a pending magnet too, so it doesn't come back when the
+     * magnet resolves. */
+    @Test
+    void deletingALabelStripsItFromAPendingMagnet(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer(List.of());
+        InfoHash infoHash = InfoHash.of(fill(20, 42));
+        TorrentEngine engine = newEngine(tempDir);
+        Label tv = engine.labels().create("tv");
+        Label hd = engine.labels().create("hd");
+        engine.addMagnet(new MagnetLink(infoHash, "labelled", List.of(announceUrl)),
+                new TorrentEngine.AddOptions(List.of(tv.id(), hd.id()), true, null));
+
+        assertTrue(engine.deleteLabel(tv.id()));
+
+        assertEquals(List.of(hd.id()), engine.getPendingMagnet(infoHash).orElseThrow().labelIds());
+        TorrentEngine restarted = newEngine(tempDir);
+        restarted.restore();
+        assertEquals(List.of(hd.id()), restarted.getPendingMagnet(infoHash).orElseThrow().labelIds());
+    }
+
+    /** A pending magnet can be relabelled (design_docs/0107), under the same first-label rule
+     * as a torrent, and the labels survive a restart. An unknown label is refused. */
+    @Test
+    void aPendingMagnetCanBeRelabelled(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer(List.of());
+        InfoHash infoHash = InfoHash.of(fill(20, 42));
+        TorrentEngine engine = newEngine(tempDir);
+        Label tv = engine.labels().create("tv");
+        Label hd = engine.labels().create("hd");
+        engine.addMagnet(new MagnetLink(infoHash, "relabelled", List.of(announceUrl)),
+                new TorrentEngine.AddOptions(List.of(tv.id()), true, null));
+
+        assertTrue(engine.setTorrentLabels(infoHash, List.of(hd.id(), tv.id())));
+
+        assertEquals(List.of(tv.id(), hd.id()), engine.getPendingMagnet(infoHash).orElseThrow().labelIds());
+        assertThrows(IllegalArgumentException.class, () -> engine.setTorrentLabels(infoHash, List.of("nope")));
+        TorrentEngine restarted = newEngine(tempDir);
+        restarted.restore();
+        TorrentEngine.PendingMagnet restored = restarted.getPendingMagnet(infoHash).orElseThrow();
+        assertEquals(List.of(tv.id(), hd.id()), restored.labelIds());
+        assertTrue(restored.stopped());
+    }
+
+    /** Relabelling a magnet mid-fetch mustn't end its fetch (design_docs/0107). The first round
+     * only offers an unreachable peer, so the label is deleted while the fetch is still going;
+     * the second round offers the real one, and the magnet still resolves, without the deleted
+     * label. */
+    @Test
+    void deletingALabelFromAFetchingMagnetDoesNotEndTheFetch(@TempDir Path tempDir) throws Exception {
+        byte[] infoDictBytes = realInfoDictBytes("relabelled-mid-fetch.bin");
+        InfoHash infoHash = InfoHash.of(sha1(infoDictBytes));
+        int workingPeerPort = startFakePeerServer(infoHash, infoDictBytes);
+        String announceUrl = startFakeTrackerServerWithChangingResponse(
+                List.of(unusedPort()), List.of(workingPeerPort));
+        TorrentEngine engine = newEngine(tempDir);
+        Label tv = engine.labels().create("tv");
+        Label hd = engine.labels().create("hd");
+        engine.addMagnet(new MagnetLink(infoHash, "relabelled-mid-fetch.bin", List.of(announceUrl)),
+                new TorrentEngine.AddOptions(List.of(tv.id(), hd.id()), false, null));
+
+        assertTrue(engine.deleteLabel(tv.id()));
+
+        TorrentSession session = awaitTorrent(engine, infoHash);
+        assertEquals(List.of(hd.id()), session.labelIds());
+        session.stop();
+    }
+
+    private static TorrentEngine newEngine(Path tempDir) {
+        return new TorrentEngine(tempDir, 6881, new NoOpListener(), false, false,
+                new InMemorySettingsStore(settingsForMagnetTest(EncryptionMode.DISABLED)),
+                FileHandlePool.unbounded(), Integer.MAX_VALUE, new InMemoryEventStore());
     }
 
     private static TorrentSession awaitTorrent(TorrentEngine engine, InfoHash infoHash) throws InterruptedException {

@@ -1,8 +1,29 @@
 /** FETCHING_METADATA isn't a real backend TorrentState (TorrentSession never has that value) -
  * it's a pending magnet, rendered through the same Torrent shape via a sentinel string. See
- * design_docs/0070. */
+ * design_docs/0070. METADATA_STOPPED is a pending magnet that was added or paused stopped: it
+ * fetches nothing until resumed (design_docs/0107). */
 /** STARTING: a start whose first announce is still in flight (design_docs/0098). */
-export type TorrentState = 'DOWNLOADING' | 'VERIFYING' | 'SEEDING' | 'STOPPED' | 'ERROR' | 'STARTING' | 'FETCHING_METADATA';
+export type TorrentState =
+  | 'DOWNLOADING'
+  | 'VERIFYING'
+  | 'SEEDING'
+  | 'STOPPED'
+  | 'ERROR'
+  | 'STARTING'
+  | 'FETCHING_METADATA'
+  | 'METADATA_STOPPED';
+
+/** A magnet whose metadata hasn't arrived, running or stopped: there's no session yet, so
+ * details, limits and recheck have nothing to act on. Pause/resume, labels and remove do work:
+ * the labels are kept and carried over when the metadata arrives (design_docs/0107). */
+export function isPendingMagnet(state: TorrentState): boolean {
+  return state === 'FETCHING_METADATA' || state === 'METADATA_STOPPED';
+}
+
+/** Paused: a stopped torrent or a stopped pending magnet. Both are resumed the same way. */
+export function isPausedState(state: TorrentState): boolean {
+  return state === 'STOPPED' || state === 'METADATA_STOPPED';
+}
 
 /** Matches the backend's PieceState enum - see design_docs/0031's Piece map endpoint. */
 export type PieceState = 'NEEDED' | 'IN_PROGRESS' | 'COMPLETE';

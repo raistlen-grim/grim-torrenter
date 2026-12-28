@@ -148,15 +148,26 @@ public class TorrentResource {
         return requireSession(infoHashHex).trackers().stream().map(TrackerView::from).toList();
     }
 
+    /** Optional query parameters, the same on both add endpoints (design_docs/0107):
+     * {@code labelId} (repeatable, in order) labels the new torrent, and {@code stopped=true} adds
+     * it without starting it. Both apply only if the add creates the torrent. An unknown label
+     * id, or more labels than the per-torrent cap, is a 400 with nothing added. */
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Produces(MediaType.APPLICATION_JSON)
-    public AddTorrentResponse add(@BeanParam TorrentUploadForm form) throws IOException {
+    public AddTorrentResponse add(@BeanParam TorrentUploadForm form,
+                                  @QueryParam("labelId") List<String> labelIds,
+                                  @QueryParam("stopped") @DefaultValue("false") boolean stopped) throws IOException {
         if (form.file == null) {
             throw new BadRequestException("Missing 'file' form field");
         }
         byte[] bytes = Files.readAllBytes(form.file.uploadedFile());
-        TorrentEngine.AddTorrentResult result = torrentEngine.addTorrent(bytes);
+        TorrentEngine.AddTorrentResult result;
+        try {
+            result = torrentEngine.addTorrent(bytes, addOptions(labelIds, stopped));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage());
+        }
         return new AddTorrentResponse(TorrentView.from(result.session()), result.alreadyExisted());
     }
 
@@ -170,12 +181,24 @@ public class TorrentResource {
     @Path("/magnet")
     @Consumes(MediaType.TEXT_PLAIN)
     @Produces(MediaType.APPLICATION_JSON)
-    public AddTorrentResponse addMagnet(String magnetUri) {
-        TorrentEngine.AddMagnetResult result = torrentEngine.addMagnet(MagnetLink.parse(magnetUri));
+    public AddTorrentResponse addMagnet(String magnetUri,
+                                        @QueryParam("labelId") List<String> labelIds,
+                                        @QueryParam("stopped") @DefaultValue("false") boolean stopped) {
+        MagnetLink magnet = MagnetLink.parse(magnetUri);
+        TorrentEngine.AddMagnetResult result;
+        try {
+            result = torrentEngine.addMagnet(magnet, addOptions(labelIds, stopped));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException(e.getMessage());
+        }
         TorrentView torrent = result.existingSession() != null
                 ? TorrentView.from(result.existingSession())
                 : TorrentView.fromPendingMagnet(result.pending());
         return new AddTorrentResponse(torrent, result.alreadyExisted());
+    }
+
+    private static TorrentEngine.AddOptions addOptions(List<String> labelIds, boolean stopped) {
+        return new TorrentEngine.AddOptions(labelIds == null ? List.of() : labelIds, stopped, null);
     }
 
     /** 404 for an unknown torrent, like every other per-torrent endpoint (design_docs/0094). A
@@ -191,7 +214,8 @@ public class TorrentResource {
 
     /** Responds with the torrent as it is once paused, like recheck() - so a client shows the
      * new state straight away instead of waiting for the next snapshot (design_docs/0097).
-     * 404 for an unknown torrent and for a pending magnet, which has nothing to pause yet. */
+     * 404 for an unknown torrent. A pending magnet stops fetching its metadata and comes back as
+     * METADATA_STOPPED (design_docs/0107). */
     @POST
     @Path("/{infoHash}/pause")
     @Produces(MediaType.APPLICATION_JSON)
@@ -199,12 +223,13 @@ public class TorrentResource {
         if (!torrentEngine.pauseTorrent(parseInfoHash(infoHashHex))) {
             throw new NotFoundException("Torrent not found: " + infoHashHex);
         }
-        return TorrentView.from(requireSession(infoHashHex));
+        return get(infoHashHex);
     }
 
     /** Responds with the torrent once the start has run: start() announces synchronously, so
      * this is normally DOWNLOADING or SEEDING, or ERROR if no tracker or DHT answered. 404 as
-     * pause(). See design_docs/0097. */
+     * pause(). A stopped pending magnet starts fetching its metadata again and comes back as
+     * FETCHING_METADATA (design_docs/0107). See design_docs/0097. */
     @POST
     @Path("/{infoHash}/resume")
     @Produces(MediaType.APPLICATION_JSON)
@@ -212,7 +237,7 @@ public class TorrentResource {
         if (!torrentEngine.resumeTorrent(parseInfoHash(infoHashHex))) {
             throw new NotFoundException("Torrent not found: " + infoHashHex);
         }
-        return TorrentView.from(requireSession(infoHashHex));
+        return get(infoHashHex);
     }
 
     /** Forced recheck (design_docs/0082). Returns at once with the torrent as it now is -
@@ -294,7 +319,7 @@ public class TorrentResource {
 
     /** Body is the torrent's complete list of label ids (ids from GET /api/labels, not names);
      * responds with the updated torrent. An unknown id, or more labels than the per-torrent cap,
-     * is a 400. See design_docs/0077. */
+     * is a 400. A pending magnet can be labelled too (design_docs/0107). See design_docs/0077. */
     @PUT
     @Path("/{infoHash}/labels")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -313,7 +338,7 @@ public class TorrentResource {
         if (!found) {
             throw new NotFoundException("Torrent not found: " + infoHashHex);
         }
-        return TorrentView.from(requireSession(infoHashHex));
+        return get(infoHashHex);
     }
 
     private TorrentSession requireSession(String infoHashHex) {

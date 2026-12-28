@@ -25,6 +25,16 @@ are not listed here.
   the other to the login page). Still to see in a browser: the frontend not offering a stale
   token while auth is off (log in, switch auth off, reload - live updates must keep working).
 - Restyle task 9 copy pass (`design_docs/0032`).
+- qBittorrent-compatible API (`design_docs/0107`, slice 5), following the README's "Using it with
+  Sonarr, Radarr or Scryer" steps against real instances:
+  - Sonarr and Radarr in API Key mode: Test passes (the category is created), a grab arrives under
+    its category with the indexer's limits, progress shows, the import works through the path
+    mapping, and Remove Completed removes it once stopped at its limit.
+  - Sonarr in username/password mode (any username, the key as the password).
+  - Scryer: Test, a grab, stop/start, post-import category and `scryer:imported` tag. Note how
+    often it sends `http(s)` `.torrent` URLs (refused for now): that decides whether a server-side
+    fetch gets its own design doc.
+  - A magnet grab shows as queued while its metadata arrives and keeps its category.
 
 **Regression pass - from the pre-release code reviews (`code_review/01-03`, 2026-10-17):**
 - ~~Restart the container with the app open: header, footer and an open detail panel recover
@@ -98,45 +108,66 @@ are not listed here.
   **Done (2026-10-17):** pause/resume return the torrent and the UI applies it at once
   (`design_docs/0097`). Remove already dropped the row locally.
 
-## Angular 22 + an MIT PrimeNG replacement (2026-10-27)
+## UI rebuild: backend support for a server-decided "needs attention" list (2026-12-28)
 
-Staying on Angular 21 + PrimeNG 21 for now (`design_docs/0106`). PrimeNG 22 is commercially
-licensed; the MIT fork is OpenNG's `@openng/optimus-ui`. Revisit when Optimus UI has a few more
-months of steady releases, or as Angular 21 support nears its end (around mid-2027), whichever
-comes first. The upgrade includes TypeScript 6.0, the import rename, a check of the PrimeNG
-styling hooks (0032), and removing the `undici` override from `frontend/package.json`.
+From the UI rebuild discussion (a triage inbox as the home page, an engine console beside it);
+the rebuild itself is recorded in `design_docs/0108`.
+Parked until the UI structure is settled; all of it wants a design doc before any code. The rule
+agreed for the inbox: something appears only when an outcome is at risk (a torrent isn't
+progressing, can't seed, data is missing, something added didn't arrive). Causes such as a failing
+tracker never raise an item on their own; they appear as the reason inside one.
 
-## Details panel along the bottom instead of the side (2026-10-19)
+- **The server sends the judgement as data; the client chooses the words** (agreed 2026-12-28).
+  The new list shows one status sentence per torrent ("Stalled for 3 hours. 37 pieces are not held
+  by any connected peer."). The server supplies state, a single reason from a closed, documented
+  set (as `etaStatus` already does), since-when and the numbers; the client maps those to a
+  sentence, a table row or a badge. No server-written prose for torrents, so a conventional table
+  view later is a UI concern only. Health messages stay server-written (`design_docs/0086`).
+- **Fields the status sentences need that the API may not send yet** (not checked): how long a
+  torrent has been in its current state (stalled for, paused since), how many peers it is
+  uploading to right now, and the seeding limit that will stop it with progress towards it.
+- **First slice done (2026-12-28, `design_docs/0110`):** the server's attention list with
+  torrents in error, failed health checks and downloads not progressing for 30 minutes, at
+  `GET /api/attention` and as the `attention` WebSocket message. The items below are what
+  remains.
+- **Attention items decided by the server**, not the UI (`design_docs/0071`): one mechanism that
+  carries stalled torrents (with how long, and the reason from `etaStatus`), missing files,
+  watch-folder failures and long-waiting magnets, so any client gets the same list. Sent as a
+  kind and fields, per the item above, not as text.
+- **Persist a "last incoming connection" time.** Today's `incoming` health check
+  (`design_docs/0086`) is counted since start and held in memory, so it can't see "it used to work
+  and stopped" and reads "none" after every restart.
+- **Turn "no incoming connections" into an attention item only on evidence**: none for a long
+  window while many torrents were seeding and announcing. The app can't probe its own port from
+  outside, so the wording stays "no peer has connected in for N hours", never "unreachable".
+- **A stored "this is expected here" acknowledgement** for that item (a VPN without port
+  forwarding), which demotes it to a line on the engine page; cleared when incoming connections
+  are seen again so a later loss is reported afresh. Avoids a separate "seedbox mode" setting.
+- **Seeding effectiveness for the engine page**: upload over the last 7 days and how many seeding
+  torrents uploaded nothing in that time, derived from the existing transfer history
+  (`design_docs/0102`). Information only, never an attention item.
+- **Figures the console mock shows that may have no endpoint yet** (not checked): open file
+  handles against the pool limit, uTP connection count, engine-wide peer-source totals.
+- **Options when adding a torrent.** The Add page's mock offers "Add paused", a label, and
+  "Needs 9.4 GiB, 412 GB is free" before adding. Today the add endpoints take no options: the
+  rebuilt page applies a label with a second request and leaves the other two out
+  (`design_docs/0108`, stage 5). Wanted: add paused and labels in the add request itself, and a
+  way to learn a `.torrent` file's size and file list, with free disk space, before committing.
+- **Server-side search, filter, sort and paging for the torrent list.** The rebuilt Library still
+  receives the whole list over the WebSocket and filters and sorts it in the browser, as the old
+  UI did (`design_docs/0108`, stage 3). Fine at hundreds to low thousands of torrents; beyond
+  that the snapshot size and the row count both grow with the library. Not needed yet.
 
-Idea, not decided: move the details panel from the right-hand side (design_docs/0044's
-dock-and-push) to a panel along the bottom. A design pass in Claude Design comes first.
+## Angular 22 (2026-12-28)
 
-Why it's tempting:
-- **The list keeps its columns.** While the side panel is open, every row hides Down, Up, ETA
-  and the actions (`compact()` in `torrent-row.html`), so the live figures for every other
-  torrent disappear the moment one torrent's details are open.
-- **The tabs want width.** Files (long paths), Peers (no room for a real connection-type column
-  - see 0066's addendum), Trackers (URLs, errors) and the new Speed graph are all squeezed into
-  430 px. The fact grid could become one or two wide rows instead of a tall stack.
-- It's the layout qBittorrent, Deluge and Transmission users expect.
+PrimeNG is gone: the UI was rebuilt on spartan/ui and Tailwind (`design_docs/0108`, `0109`), so
+the reason for staying on Angular 21 (`design_docs/0106`) no longer applies. The upgrade includes
+TypeScript 6.0, a check that `@spartan-ng/brain` supports Angular 22, and removing the `undici`
+override from `frontend/package.json` if it is no longer needed.
 
-What it costs / needs:
-- **Height is the scarce axis.** Header, toolbar, filter row and footer already take a lot of it;
-  a 768-900 px-tall laptop screen could be left with only 5-6 list rows. Needs a resize handle
-  with a remembered height, and an easy collapse.
-- Very wide screens use their spare width less well, and short tabs (one tracker) look sparse.
-- A rework of the fixed-frame shell that took six visual bug rounds (design_docs/0032) - grid,
-  sticky header and scrolling, the panel's internal layout - with lots of checking in the
-  browser. Route-driven open/close, the Esc order and keyboard shortcuts should carry over.
-- A deviation from the style guide's panel (0044), so it gets its own design doc.
+## UI rebuild: left over (2026-12-28)
 
-Approach if picked up:
-- One layout, not a user setting (two layouts means testing everything twice).
-- Prove the vertical space first: a static mockup with the real columns, the fact strip and the
-  Peers/Speed tabs, at 1366x768 and 1920x1080.
-- Cheaper fallback if the bottom panel feels cramped: keep the side panel but make it resizable
-  (width remembered), and only hide row columns once the list is actually narrow. That eases the
-  crowding, but doesn't give the tabs real width.
+- Screenshots in the README.
 
 ## Peers/Trackers/General detail — qBittorrent-parity backlog (2026-09-10)
 
@@ -296,7 +327,22 @@ A review of what an established client has that this one didn't, worked through 
   automatically on restart).~~ **Done (2026-10-01)** - see `design_docs/0082`.
 - Choosing files, and labels, at add time - needs an "add paused" flow, and for a magnet, resolved
   metadata first ([[0070-pending-magnet-as-first-class-torrent]]); also a watch-folder subfolder
-  becoming a label.
+  becoming a label. **Labels and "add stopped" at add time are built** (engine and native REST
+  `?labelId=&stopped=`) as slice 1 of `design_docs/0107` (2026-12-10); no UI sends them yet.
+  Choosing files at add time and the watch-folder subfolder label
+  are still open.
+- **qBittorrent-compatible API for Sonarr/Radarr/Scryer** (2026-12-09) - accepted, being built:
+  `design_docs/0107`. Checked against Sonarr's, Radarr's and Scryer's source (2026-12-10). Both
+  questions from the Scryer check are decided (tags map to labels; `http(s)` URL adds stay refused
+  until the manual check shows Scryer needs them). Slice 1 (engine add-time labels/stopped/limits,
+  pausable pending magnets, first-label rule) is built and tested (2026-12-10). Slice 2 (API keys
+  with a Settings → Security list, `/api/v2` SID sessions, auth and cross-site filters,
+  `auth/login`/`logout`, the two `app/` version endpoints) is built and tested (2026-12-11).
+  Slice 3 (the `torrents/*` endpoints, `app/preferences`, state/field mapping, categories and
+  tags as labels; also fixes a slice 1 bug where relabelling a fetching magnet ended its fetch)
+  is built and tested (2026-12-12). Slice 4 (README setup section, "Using it with Sonarr, Radarr
+  or Scryer") is written (2026-12-12). Slice 5, the manual check against real instances, is in
+  "Beta readiness".
 - RSS auto-download (would build on the watch folder).
 - Moving a torrent's download location ([[0065-config-side-per-torrent-storage]] makes it feasible).
 - Proxy/blocklist follow-ups: SOCKS4/HTTP proxies, DHT and µTP over the SOCKS5 UDP relay, applying the

@@ -31,3 +31,6 @@ dist/
 # host directories docker-compose.yml uses when .env sets none.
 .env
 /data/
+
+# Nx cache written by the spartan/ui CLI
+.nx/

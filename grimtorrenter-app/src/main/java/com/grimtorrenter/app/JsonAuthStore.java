@@ -7,6 +7,8 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -73,9 +75,37 @@ public class JsonAuthStore implements AuthStore {
      * that isn't actually durable yet. */
     @Override
     public synchronized void setPassword(String newPassword) {
-        StoredAuth updated = new StoredAuth(PasswordHasher.hash(newPassword));
+        StoredAuth updated = current.withPasswordHash(PasswordHasher.hash(newPassword));
         writeToDisk(updated);
         current = updated;
+    }
+
+    @Override
+    public List<StoredApiKey> apiKeys() {
+        return current.apiKeys();
+    }
+
+    /** synchronized and disk-first, same as setPassword(). Rare (a user creating or revoking a
+     * key in Settings), never on a request path. */
+    @Override
+    public synchronized void addApiKey(StoredApiKey key) {
+        List<StoredApiKey> keys = new ArrayList<>(current.apiKeys());
+        keys.add(key);
+        StoredAuth updated = current.withApiKeys(keys);
+        writeToDisk(updated);
+        current = updated;
+    }
+
+    @Override
+    public synchronized boolean removeApiKey(String id) {
+        List<StoredApiKey> keys = current.apiKeys().stream().filter(key -> !key.id().equals(id)).toList();
+        if (keys.size() == current.apiKeys().size()) {
+            return false;
+        }
+        StoredAuth updated = current.withApiKeys(keys);
+        writeToDisk(updated);
+        current = updated;
+        return true;
     }
 
     /** The first auth.json: the bootstrap password if one was given, otherwise none. */

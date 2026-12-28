@@ -8,3 +8,4 @@ design_docs/
 .env
 .env.example
 data/
+**/.nx/

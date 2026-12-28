@@ -22,6 +22,9 @@ import java.util.Set;
  * <p>Doesn't need to know about the WebSocket endpoint (/ws/torrents) at all - that's
  * dispatched by quarkus-websockets-next, entirely outside the JAX-RS filter chain this
  * @Provider participates in. See TorrentWebSocket's own handshake-time check instead.
+ *
+ * <p>Skips /api/v2, the qBittorrent-compatible API: QbtAuthenticationFilter guards that
+ * (design_docs/0107).
  */
 @Provider
 @PreMatching
@@ -46,6 +49,11 @@ public class AuthenticationFilter implements ContainerRequestFilter {
             path = path.substring(1);
         }
         if (ALWAYS_ALLOWED_PATHS.contains(path)) {
+            return;
+        }
+        // The qBittorrent-compatible API has its own filter (API keys and SID cookies, 403 not
+        // 401), and native tokens must not work there. See design_docs/0107.
+        if (QbtPaths.isCompat(path)) {
             return;
         }
         String token = BearerToken.extract(requestContext.getHeaderString("Authorization"));

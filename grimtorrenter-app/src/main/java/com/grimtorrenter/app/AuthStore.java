@@ -1,5 +1,7 @@
 package com.grimtorrenter.app;
 
+import java.util.List;
+
 /**
  * Whether GrimTorrenter's own management API has a password set, and verification/updates
  * against it - deliberately app-only (unlike SettingsStore, this has no
@@ -16,4 +18,14 @@ interface AuthStore {
     boolean verify(String password);
 
     void setPassword(String newPassword);
+
+    /** The stored API keys for the qBittorrent-compatible API (design_docs/0107), oldest
+     * first. */
+    List<StoredApiKey> apiKeys();
+
+    /** Persists the new key before it becomes visible through apiKeys(). */
+    void addApiKey(StoredApiKey key);
+
+    /** Returns whether a key with that id existed. */
+    boolean removeApiKey(String id);
 }

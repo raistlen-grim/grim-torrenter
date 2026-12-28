@@ -224,6 +224,61 @@ class TorrentResourceTest {
                 .body("alreadyExisted", equalTo(false));
     }
 
+    /** design_docs/0107: labelId and stopped on add. A magnet added stopped is a pending
+     * METADATA_STOPPED torrent carrying its labels; resume starts the fetch, pause stops it. */
+    @Test
+    void addMagnetStoppedWithLabelsThenResumeAndPauseIt() {
+        String tv = createLabel("tv");
+        String infoHash = "c".repeat(40);
+        String magnetUri = "magnet:?xt=urn:btih:" + infoHash + "&tr=http%3A%2F%2F127.0.0.1%3A1%2Fannounce";
+
+        given()
+                .contentType("text/plain")
+                .queryParam("labelId", tv)
+                .queryParam("stopped", true)
+                .body(magnetUri)
+                .when().post("/api/torrents/magnet")
+                .then().statusCode(200)
+                .body("torrent.state", equalTo("METADATA_STOPPED"))
+                .body("torrent.labelIds", equalTo(java.util.List.of(tv)));
+
+        given().when().post("/api/torrents/" + infoHash + "/resume")
+                .then().statusCode(200)
+                .body("state", equalTo("FETCHING_METADATA"));
+        given().when().post("/api/torrents/" + infoHash + "/pause")
+                .then().statusCode(200)
+                .body("state", equalTo("METADATA_STOPPED"));
+    }
+
+    @Test
+    void addTorrentStoppedWithLabels() {
+        String tv = createLabel("tv");
+
+        given()
+                .multiPart("file", "test.torrent", torrentBytes("add-stopped.bin", new byte[]{7, 7, 7}))
+                .queryParam("labelId", tv)
+                .queryParam("stopped", true)
+                .when().post("/api/torrents")
+                .then().statusCode(200)
+                .body("torrent.state", equalTo("STOPPED"))
+                .body("torrent.labelIds", equalTo(java.util.List.of(tv)));
+    }
+
+    @Test
+    void addWithAnUnknownLabelReturns400() {
+        given()
+                .multiPart("file", "test.torrent", torrentBytes("add-unknown-label.bin", new byte[]{8, 8, 8}))
+                .queryParam("labelId", "not-a-label")
+                .when().post("/api/torrents")
+                .then().statusCode(400);
+        given()
+                .contentType("text/plain")
+                .queryParam("labelId", "not-a-label")
+                .body("magnet:?xt=urn:btih:" + "d".repeat(40) + "&tr=http%3A%2F%2F127.0.0.1%3A1%2Fannounce")
+                .when().post("/api/torrents/magnet")
+                .then().statusCode(400);
+    }
+
     @Test
     void addMagnetWithMalformedUriReturns400() {
         given()

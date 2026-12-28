@@ -26,6 +26,10 @@ import java.util.Set;
  * <p>Deliberately not an Origin-vs-Host comparison: a reverse proxy commonly rewrites Host, which
  * would break every request behind it. Runs ahead of AuthenticationFilter, so a forged request is
  * refused the same way whether or not auth is on.
+ *
+ * <p>Skips /api/v2: the qBittorrent-compatible API can't use this rule (Scryer sends Origin on
+ * every request and can't add the marker header), so QbtCrossSiteFilter applies an Origin check
+ * there instead (design_docs/0107).
  */
 @Provider
 @PreMatching
@@ -37,7 +41,8 @@ public class CrossSiteRequestFilter implements ContainerRequestFilter {
 
     @Override
     public void filter(ContainerRequestContext requestContext) {
-        if (SAFE_METHODS.contains(requestContext.getMethod())) {
+        if (SAFE_METHODS.contains(requestContext.getMethod())
+                || QbtPaths.isCompat(requestContext.getUriInfo().getPath())) {
             return;
         }
         if (requestContext.getHeaderString("Origin") == null) {

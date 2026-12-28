@@ -15,9 +15,12 @@ BitTorrent protocol is implemented directly in Java rather than wrapping an exis
 - Per-file priorities and skipping, labels with filtering, seeding limits (ratio and time).
 - Global and per-torrent speed limits, with a daily schedule.
 - IP blocklist and SOCKS5 proxy support.
-- Live web UI: torrent list with multi-select, a details panel (files, peers, trackers,
-  pieces), an event log, and a health page.
+- Live web UI that works on a phone as well as a desktop: an inbox of what needs you, the
+  library, a page per torrent (files, peers, sources, pieces, speed), an engine page with
+  health checks, and an activity log. Light and dark themes.
 - Optional password protection for the UI and API.
+- Works as a download client for Sonarr, Radarr and Scryer, which connect to it as if it were
+  qBittorrent.
 - A REST API and WebSocket feed that the UI itself is built on.
 
 ## Quick start
@@ -97,14 +100,14 @@ are the same in each.
 | `data/watch` | You want to use the watch folder. | A `.torrent` or `.magnet` file dropped here is added automatically, once the watch folder is switched on in Settings. |
 | `8080:8080` | Port 8080 is already in use on your machine. | Where the web UI is reached. Change only the first number: `8087:8080` puts it on <http://localhost:8087>. |
 | `6881`, all five | Your network throttles 6881, or the port is taken. | The BitTorrent port. `GRIMTORRENTER_LISTEN_PORT` is the port the app tells other peers to connect to, and the two `6881:6881` port mappings are what lets them in, so every one of the five must be the same number. |
-| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of the UI (`:0.9.0`), stays put until you change it. |
+| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.9.0`), stays put until you change it. |
 
 If you cloned the repository instead, its `docker-compose.yml` is the Compose example with each
 of these values read from a `.env` file; `.env.example` lists them.
 
 ### After the first start
 
-1. **Open the Health page** (sidebar). It checks that the folders are writable, shows whether
+1. **Open the Engine page.** It checks that the folders are writable, shows whether
    any incoming connection has been received, and tells you which build is running. Anything
    marked *Failed* comes with the fix.
 2. **Forward the BitTorrent port** on your router to this machine, TCP and UDP. Without it you
@@ -119,7 +122,7 @@ of these values read from a `.env` file; `.env.example` lists them.
 
 The app runs as `PUID:PGID`, not root. It takes ownership of the config folder itself, but it
 never changes ownership of your downloads or watch folders, because other software often shares
-them. If it can't write to one, the container log and the Health page both say so. Fix it on the
+them. If it can't write to one, the container log and the Engine page both say so. Fix it on the
 host:
 
 ```sh
@@ -198,8 +201,8 @@ docker exec grimtorrenter wget -qO- https://ifconfig.me/ip; echo
 **If the VPN runs on the same machine as Docker, the container may not be able to reach the
 internet at all.** Some VPN clients don't pass on traffic from Docker's own network (NordVPN on
 Linux is one); the machine itself works normally, but every torrent stays at 0 peers. The
-Health page's *Trackers* row warns that none are answering, and the Trackers tab shows them
-timing out. To check, compare the machine with the container:
+Engine page's *Trackers* row warns that none are answering, and each torrent's page shows
+its trackers timing out. To check, compare the machine with the container:
 
 ```sh
 curl -sS -o /dev/null -w "host: %{http_code}\n" https://example.com/
@@ -248,27 +251,93 @@ your proxy can't pass `Host` through, list the address you open the app at inste
 own scripts, plain `curl` works as before. Only requests a browser sends on behalf of another
 website are refused.
 
-## Keyboard shortcuts
+## Using it with Sonarr, Radarr or Scryer
 
-On the torrent list. A shortcut acts on the ticked rows if there are any, otherwise on the
-current row (the row with keyboard focus, or the one open in the details panel).
+GrimTorrenter answers the part of qBittorrent's API that Sonarr, Radarr and Scryer use, so you add
+it to them as a **qBittorrent** download client. They can then send it downloads, follow their
+progress, and remove them once they've finished seeding.
 
-| Key | Action |
+### 1. Create an API key
+
+In GrimTorrenter, open Settings → Security → **API keys**. Create one key for each app (name
+them `sonarr`, `radarr`, and so on) and copy each as it's shown, because it's shown only once.
+Revoking a key cuts off that app alone.
+
+Keys are only checked while *Require a password* is on. While it's off, anyone who can reach
+GrimTorrenter can use this API too, key or no key. Turn it on if the apps reach GrimTorrenter over
+a network you don't fully trust.
+
+### 2. Add the download client
+
+In Sonarr or Radarr: Settings → Download Clients → **+** → **qBittorrent**.
+
+| Field | Value |
 |---|---|
-| `↑` / `↓` | Move to the previous or next row. An open details panel follows. |
-| `Space` | Tick or untick the current row. |
-| `Shift` + `Space` | Extend the ticked range to the current row. |
-| `Enter` | Pause what is running; if nothing is, resume what is paused. |
-| `Delete` / `Backspace` | Open the remove dialog. |
-| `I` | Open details: the torrent's own, or a summary when two or more rows are ticked. |
-| `/` | Jump to the filter field. |
-| `Esc` | Clear the filter if you're in it; otherwise close the details panel; otherwise clear the ticked rows. |
+| Host | The address the app reaches GrimTorrenter at. If both run in the same Docker Compose file, that's the service name, `grimtorrenter`. |
+| Port | `8080`, GrimTorrenter's port inside the container. Use the host port instead (`8087` in the [What to change](#what-to-change) example) if the app reaches it through the host. |
+| API Key | The key from step 1. |
+| Username, Password | **Leave both empty.** If either is filled in, the app tries to log in instead of using the key. |
+| Category | For example `tv` or `movies`. It's created as a label. If a label of that name already exists, type it with exactly the same capitals, or the Test fails. |
+| Post-Import Category | Optional, works the same way. |
+| Recent / Older Priority | Leave at *Last*. GrimTorrenter has no download queue, so *First* does nothing. |
+| Initial State | *Started* or *Stopped* both work. *Force Started* is the same as *Started*. |
 
-With the mouse: click a row to open its details, `Ctrl`/`Cmd`-click to tick it, `Shift`-click to
-tick a range, right-click for the full menu.
+Press **Test**, then **Save**.
 
-Shortcuts are ignored while you are typing in a field, while a dialog or menu is open, and when
-`Ctrl`, `Cmd` or `Alt` is held.
+Scryer: add a **qBittorrent** download client with the same address, put the key in its API key
+field, and leave its username and password empty.
+
+### 3. Make sure both sides see the same files
+
+Once a download finishes, the app imports it from the path GrimTorrenter reports, which is a path
+inside GrimTorrenter's container: `/app/downloads/…`. The app has to be able to open that path
+itself. Either:
+
+- **mount the same downloads folder at `/app/downloads` in the app's container too** (simplest),
+  for example `- ./data/downloads:/app/downloads` in both services; or
+- in Sonarr or Radarr, add a **Remote Path Mapping** (Settings → Download Clients): Host as
+  entered above, Remote Path `/app/downloads/`, Local Path where the app sees the same folder.
+
+If imports fail with "path does not exist", this is the cause.
+
+### How it behaves
+
+- **Categories and tags are labels.** A torrent's first label is its category, and the app's tags
+  are its other labels. You can see, filter and rename them in the UI like any label. Removing a
+  torrent's first label in the UI makes the next one its category, which can make the app lose
+  track of it.
+- **Removing finished downloads.** With *Remove Completed* on, Sonarr and Radarr remove a
+  torrent only once GrimTorrenter has stopped it at its seeding limit. The limit comes from the
+  indexer if it sets one, otherwise from Settings → Seeding. With neither, nothing is ever
+  removed. A torrent you pause yourself before its limit stays in their list.
+- **Added files are always checked.** Options to skip the hash check, to download in order, or to
+  choose a content layout are accepted and ignored.
+- **Scryer:** a download folder chosen by Scryer's routing is ignored. Everything goes to the
+  downloads folder, and imports still work. A release that Scryer can only offer as a web link to
+  a `.torrent` file, rather than the file itself or a magnet, is refused for now, and shows in
+  Scryer as refused by the client.
+- **Behind a reverse proxy**, the API key setup above needs nothing more. If you log Scryer in with
+  a username and password instead, and the proxy doesn't pass the `Host` header through, add
+  Scryer's address for GrimTorrenter to `GRIMTORRENTER_ALLOWED_ORIGINS` (see
+  [Exposing it to the internet](#exposing-it-to-the-internet)).
+
+### Without an API key: Torrent Blackhole
+
+The apps can also hand torrents over through the watch folder, with no connection at all. Switch
+on Settings → Watch folder, then add a **Torrent Blackhole** download client: *Torrent Folder* is
+the watch folder as the app sees it, and *Watch Folder* is the downloads folder as it sees it.
+Turn on *Save Magnet Files* (extension `.magnet`) so magnets work too, and keep *Read Only* on so
+the app copies files rather than moving them out from under a seeding torrent.
+
+This is the fallback, not the recommendation. The app sees neither progress nor errors, never
+removes anything, and decides a download is finished when its files stop changing, which a
+stalled download can look like.
+
+## Keyboard and screen readers
+
+Every control is reachable with `Tab` and works with `Enter` or `Space`; there are no
+single-key shortcuts. On a speed graph, focus the graph and use `←` / `→` (or `Home` / `End`)
+to read one moment's figures, or open *Show as a table* for all of them.
 
 ## Known limitations
 
@@ -277,10 +346,10 @@ Please don't report these as bugs.
 - **IPv4 only.** No IPv6 peers, and the blocklist takes IPv4 ranges only.
 - **BitTorrent v1 only.** No v2 or hybrid torrents.
 - **No automatic port forwarding.** There is no UPnP or NAT-PMP, so the BitTorrent port has to
-  be forwarded on your router by hand. Until it is, the Health page shows no incoming
+  be forwarded on your router by hand. Until it is, the Engine page shows no incoming
   connections; downloads still work.
 - **Behind a VPN, incoming connections usually don't work.** Peers would have to reach you
-  through the VPN, and most VPNs don't forward ports, so the Health page shows no incoming
+  through the VPN, and most VPNs don't forward ports, so the Engine page shows no incoming
   connections however your router is set up. Downloads still work over outgoing connections,
   with fewer peers and a slower start - provided the container can reach the internet at all;
   see [Running behind a VPN](#running-behind-a-vpn). A port forwarded by the VPN provider works
@@ -295,9 +364,8 @@ Please don't report these as bugs.
   moved afterwards. Set file priorities from the Files tab once it's added.
 - **Deleting a torrent's files from the downloads folder doesn't remove the torrent.** After a
   restart or a recheck it shows an error saying the files are missing, and downloads nothing.
-  Remove it from the list, or use *Force recheck* to download the files again. A file deleted
+  Remove it from the list, or use *Check the files again* to download the files again. A file deleted
   while its torrent is running isn't noticed until then.
-- **The UI is laid out for a desktop browser.** It is not adapted to phones.
 - **With a SOCKS5 proxy, DHT, µTP, local discovery and incoming connections are switched off**
   by default, so nothing bypasses the proxy. Changing that needs a restart.
 - **No HTTPS.** See above.
@@ -306,9 +374,9 @@ Please don't report these as bugs.
 
 Open an issue at <https://github.com/raistlen-grim/grim-torrenter/issues> with:
 
-- the version shown in the bar at the bottom of the UI (also on the Health page);
+- the version shown at the bottom of every page (also on the Engine page);
 - what you did, what you expected, and what happened;
-- a screenshot of the Health page if it's a setup or connection problem;
+- a screenshot of the Engine page if it's a setup or connection problem;
 - the container log from around the time it happened:
 
   ```sh
@@ -361,6 +429,9 @@ file (or set `COMPOSE_FILE` in `.env`, see `.env.example`):
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
+Every pull request, and every push to `main`, runs the backend tests, the frontend tests and a
+production build of the frontend (`.github/workflows/tests.yml`).
+
 To publish a release, bump `<version>` in `pom.xml` and both module poms, commit, and push a
 matching tag. The release workflow (`.github/workflows/release.yml`) checks the tag against the
 poms, runs the backend and frontend tests, and pushes `:<version>` and `:latest` for amd64 and
@@ -394,4 +465,4 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full text i
 In practice: you may use, modify and share it, and if you run a modified version for other people
 to use over a network, you must make your modified source available to them. The *Source* link at
 the bottom of the UI points at the code this build came from; if you run a modified version,
-point it at yours (`SOURCE_URL` in `frontend/src/app/shell/app-footer/app-footer.ts`).
+point it at yours (`SOURCE_URL` in `frontend/src/app/shell/shell.ts`).
