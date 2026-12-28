@@ -1199,3 +1199,20 @@ back. Deterministic, with no dependence on timing or the network.
 **Follow-up.** `shutdown()` also asked the maintenance scheduler to stop without waiting for
 a tick already running, the same shape of race. Fixed the same day; see
 [[0112-shutdown-waits-for-the-maintenance-tick]].
+
+### Second follow-up: a query cancelled by `close()` is a `DhtException`
+
+`DhtNode.close()` cancels every query still waiting for a reply. `sendAndAwait()` did not
+catch the resulting `CancellationException`, which is unchecked, so it passed straight through
+the `DhtException` handling in bootstrap, the lookups and the replacement ping, and ended
+whichever thread was running them with an uncaught exception. Any lookup in flight at shutdown
+could put a stack trace in the log. `sendAndAwait()` now turns it into a `DhtException`, the
+failure every caller already treats as "this node did not answer".
+
+**Stability.** A lookup interrupted by shutdown now ends through its normal failure path, so
+its cleanup runs as for any other unanswered query. Nothing new is allocated or retained.
+
+**Testing.** `DhtNodeTest.closingTheNodeFailsAQueryInFlightWithADhtException` pings a bound
+socket that never answers with a 30s timeout, closes the node, and checks the caller gets a
+`DhtException` within 5s.
+

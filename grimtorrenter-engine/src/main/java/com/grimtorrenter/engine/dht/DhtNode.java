@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -363,6 +364,11 @@ public final class DhtNode implements AutoCloseable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new DhtException("Interrupted while waiting for a response from " + address);
+        } catch (CancellationException e) {
+            // close() cancels every query still waiting. Unchecked, so without this it would
+            // skip every caller's DhtException handling and end the lookup's thread with an
+            // uncaught exception on each shutdown. See design_docs/0028's 2026-12-29 addendum.
+            throw new DhtException("DHT node closed while waiting for a response from " + address);
         } catch (ExecutionException e) {
             throw new DhtException("Failed while waiting for a response from " + address, e.getCause());
         } finally {

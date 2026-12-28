@@ -16,6 +16,7 @@ import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -108,6 +109,35 @@ class DhtNodeTest {
         InetSocketAddress unreachable = new InetSocketAddress(InetAddress.getLoopbackAddress(), 1);
 
         assertThrows(DhtException.class, () -> nodeA.ping(unreachable, SHORT_TIMEOUT));
+    }
+
+    /** design_docs/0028's 2026-12-29 addendum. close() cancels the queries still waiting, and
+     * the waiting caller has to see that as the DhtException every lookup already handles, not
+     * as an unchecked CancellationException. The peer is a bound socket that never answers, so
+     * the query stays in flight until close() ends it; the long timeout is what proves it was
+     * close(), not the timeout, that did. */
+    @Test
+    void closingTheNodeFailsAQueryInFlightWithADhtException() throws Exception {
+        nodeA = new DhtNode(NODE_A_ID, 0);
+        try (DatagramSocket silent = new DatagramSocket(0, InetAddress.getLoopbackAddress())) {
+            InetSocketAddress peer = new InetSocketAddress(InetAddress.getLoopbackAddress(), silent.getLocalPort());
+            AtomicReference<Throwable> thrown = new AtomicReference<>();
+            Thread query = Thread.ofVirtual().start(() -> {
+                try {
+                    nodeA.ping(peer, Duration.ofSeconds(30));
+                } catch (Throwable t) {
+                    thrown.set(t);
+                }
+            });
+            // Long enough for the query to be sent and waiting. If close() won the race
+            // instead, the send itself fails with a DhtException and this still passes.
+            Thread.sleep(200);
+
+            nodeA.close();
+
+            assertTrue(query.join(Duration.ofSeconds(5)));
+            assertEquals(DhtException.class, thrown.get() == null ? null : thrown.get().getClass());
+        }
     }
 
     @Test
