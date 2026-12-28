@@ -5,6 +5,8 @@ Applies [[0051-stability-as-a-standing-consideration]].
 Revised by [[0108-ui-rebuild-structure-identity-and-component-library]] (2026-12-28): the UI is to
 be rebuilt without PrimeNG, so the Optimus UI route under "When to revisit" is no longer the plan.
 This doc's handling of Angular 21 and its advisories stands until that rebuild lands.
+**Superseded by [[0114-angular-22]] (2026-12-29):** the rebuild landed in 0.11.0 and the frontend
+is on Angular 22. The `undici` override and the vitest ignore rule described below are gone.
 
 ## Problem
 
