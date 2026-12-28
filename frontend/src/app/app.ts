@@ -1,44 +1,36 @@
-import { Component, inject, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { filter } from 'rxjs';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { HlmToaster } from '@spartan-ng/helm/sonner';
 
 import { AuthService } from './services/auth.service';
 import { ThemeService } from './services/theme.service';
 import { TorrentEventsService } from './services/torrent-events.service';
-import { AppFooter } from './shell/app-footer/app-footer';
-import { AppHeader } from './shell/app-header/app-header';
-import { AppSidebar } from './shell/app-sidebar/app-sidebar';
 
+/**
+ * The root component: starts the app-wide services and hosts the router outlet and the one
+ * toaster every page's messages appear in. The header and bottom bar are the Shell's
+ * (design_docs/0108).
+ */
 @Component({
   selector: 'app-root',
-  imports: [AppFooter, AppHeader, AppSidebar, RouterOutlet],
-  templateUrl: './app.html',
-  styleUrl: './app.scss',
+  imports: [HlmToaster, RouterOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <router-outlet />
+    <hlm-toaster [theme]="theme.resolved()" position="bottom-center" />
+  `,
 })
 export class App {
-  private readonly router = inject(Router);
   private readonly torrentEventsService = inject(TorrentEventsService);
-
-  /** The login route renders standalone, with none of the app shell's chrome (header/
-   * sidebar/footer) - it's the one screen GrimTorrenter shows before it will trust who's
-   * asking. Same NavigationEnd-driven "does the current route match X" pattern TorrentList's
-   * own isDetailOpen already uses, just at the root component instead. See design_docs/0061. */
-  readonly isLoginRoute = signal(false);
+  // Injecting ThemeService is also what starts it: it applies the theme from its constructor.
+  readonly theme = inject(ThemeService);
 
   constructor() {
     const authService = inject(AuthService);
-    // ThemeService applies the right theme entirely from its own constructor - injecting it
-    // is what starts that, same eager-singleton-start reasoning as TorrentEventsService below.
-    inject(ThemeService);
-
-    this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
-      this.isLoginRoute.set(this.router.url.startsWith('/login'));
-    });
-
-    // Connect immediately, same as before this feature existed, unless auth is enabled and
-    // there's no token yet to connect with - in that case LoginPage connects once login
-    // succeeds instead. Fails open (connects anyway) on a status-check error, matching
-    // authGuard's own reasoning: the real boundary is server-side regardless.
+    // Connect immediately unless auth is enabled and there's no token yet to connect with - in
+    // that case LoginPage connects once login succeeds instead. Fails open (connects anyway) on
+    // a status-check error, matching authGuard's own reasoning: the real boundary is server-side
+    // regardless.
     authService.status().subscribe({
       next: (status) => {
         if (!status.authEnabled || authService.token()) {
