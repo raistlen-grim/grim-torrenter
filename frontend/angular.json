@@ -10,7 +10,7 @@
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
-          "style": "scss"
+          "style": "css"
         }
       },
       "root": "",
@@ -22,7 +22,7 @@
           "options": {
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
-            "inlineStyleLanguage": "scss",
+            "inlineStyleLanguage": "css",
             "assets": [
               {
                 "glob": "**/*",
@@ -30,7 +30,10 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "node_modules/@fontsource-variable/bricolage-grotesque/index.css",
+              "node_modules/@fontsource-variable/instrument-sans/index.css",
+              "node_modules/@fontsource-variable/jetbrains-mono/index.css",
+              "src/styles.css"
             ]
           },
           "configurations": {

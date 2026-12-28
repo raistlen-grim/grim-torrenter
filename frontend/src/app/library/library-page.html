@@ -1,0 +1,231 @@
+<div class="flex flex-col gap-5">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <h1 class="font-display text-3xl font-bold">Library</h1>
+    @if (total() > 0) {
+      <span class="text-muted-foreground font-mono text-sm tabular-nums">
+        {{ total() }} {{ total() === 1 ? 'torrent' : 'torrents' }} · {{ totalSize() }}
+      </span>
+    }
+  </div>
+
+  @if (total() === 0) {
+    <div class="bg-card flex flex-col items-start gap-4 rounded-xl border p-8">
+      <div class="flex flex-col gap-1">
+        <p class="text-lg font-semibold">Nothing here yet.</p>
+        <p class="text-muted-foreground">Add a torrent file or a magnet link to get started.</p>
+      </div>
+      <a hlmBtn routerLink="/add" class="h-11 px-4">Add torrent</a>
+    </div>
+  } @else {
+    <div class="flex flex-wrap items-center gap-3">
+      <label for="librarySearch" class="sr-only">Search by name or label</label>
+      <input
+        hlmInput
+        id="librarySearch"
+        type="search"
+        placeholder="Search by name or label"
+        class="h-11 min-w-0 flex-[1_1_16rem]"
+        [value]="view.search()"
+        (input)="view.search.set($any($event.target).value)"
+      />
+      <label for="librarySort" class="text-muted-foreground text-sm">Sort by</label>
+      <select
+        id="librarySort"
+        class="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 h-11 rounded-md border px-3 text-sm outline-none focus-visible:ring-3"
+        [value]="view.sort()"
+        (change)="setSort($any($event.target).value)"
+      >
+        @for (order of sortOrders; track order.id) {
+          <option [value]="order.id" [selected]="order.id === view.sort()">{{ order.label }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="flex flex-wrap gap-2" role="group" aria-label="State">
+      @for (filter of stateFilters(); track filter.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="view.state() === filter.id"
+          class="border-input bg-card aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:ring-ring/50 h-10 rounded-full border px-3.5 text-sm font-medium outline-none focus-visible:ring-3"
+          (click)="view.state.set(filter.id)"
+        >
+          {{ filter.label }} <span class="font-mono tabular-nums">{{ filter.count }}</span>
+        </button>
+      }
+    </div>
+
+    @if (labels().length > 0) {
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Label">
+        <span class="text-muted-foreground text-sm">Labels</span>
+        @for (label of labels(); track label.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="view.labelIds().includes(label.id)"
+            class="border-input bg-card aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground focus-visible:ring-ring/50 h-10 rounded-md border px-3.5 text-sm outline-none focus-visible:ring-3"
+            (click)="view.toggleLabel(label.id)"
+          >
+            {{ label.name }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (rows().length === 0) {
+      <div class="bg-card flex flex-col items-start gap-4 rounded-xl border p-8">
+        <p class="font-semibold">No torrent matches what you have chosen.</p>
+        <button hlmBtn variant="outline" class="h-11 px-4" (click)="view.clearFilters()">
+          Show everything
+        </button>
+      </div>
+    } @else {
+      <div class="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
+        <label class="flex min-h-11 cursor-pointer items-center gap-3 pl-3.5 text-sm">
+          <input
+            type="checkbox"
+            class="accent-primary size-5"
+            [checked]="allShownSelected()"
+            (change)="toggleAllShown()"
+          />
+          Select all shown
+        </label>
+      </div>
+      <ul class="bg-card divide-border-soft divide-y rounded-xl border" aria-label="Torrents">
+        @for (row of rows(); track row.torrent.infoHash) {
+          <li class="flex [contain-intrinsic-size:auto_4.75rem] [content-visibility:auto]">
+            <!-- The label is the 44px tap area around the checkbox. -->
+            <label class="flex w-12 shrink-0 cursor-pointer items-center justify-center">
+              <input
+                type="checkbox"
+                class="accent-primary size-5"
+                [checked]="row.selected"
+                [attr.aria-label]="'Select ' + row.torrent.name"
+                (change)="toggleSelected(row.torrent.infoHash)"
+              />
+            </label>
+            <a
+              [routerLink]="['/torrents', row.torrent.infoHash]"
+              class="hover:bg-muted/60 focus-visible:ring-ring/50 flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-1 py-3.5 pr-4 pl-1 outline-none focus-visible:ring-3 focus-visible:ring-inset"
+            >
+              <div class="flex min-w-0 flex-[1_1_24rem] flex-col gap-1">
+                <span class="font-semibold wrap-anywhere">{{ row.torrent.name }}</span>
+                <span
+                  class="text-sm"
+                  [class.text-attention]="row.attention"
+                  [class.text-muted-foreground]="!row.attention"
+                >
+                  {{ row.sentence }}
+                </span>
+                @if (row.barWidth; as width) {
+                  <span class="bg-track mt-1 block h-1 rounded-full" aria-hidden="true">
+                    <span
+                      class="block h-1 rounded-full"
+                      [class.bg-attention]="row.attention"
+                      [class.bg-download]="!row.attention"
+                      [style.width]="width"
+                    ></span>
+                  </span>
+                }
+              </div>
+              @if (row.figures) {
+                <span class="text-muted-foreground font-mono text-xs tabular-nums sm:text-right">
+                  {{ row.figures }}
+                </span>
+              }
+            </a>
+          </li>
+        }
+      </ul>
+      <p class="text-muted-foreground text-sm">
+        @if (view.isFiltered()) {
+          Showing {{ rows().length }} of {{ total() }}.
+          <button type="button" class="text-primary underline-offset-4 hover:underline" (click)="view.clearFilters()">
+            Show everything
+          </button>
+        } @else {
+          Showing all {{ total() }}.
+        }
+      </p>
+    }
+
+    @if (selection().length > 0) {
+      <!-- Sticks above the phone bottom bar (bottom-16) and at the window's foot on wide screens. -->
+      <div
+        class="bg-popover sticky bottom-16 z-10 flex flex-wrap items-center gap-2 rounded-xl border p-3 shadow-lg md:bottom-4"
+        role="region"
+        aria-label="Selected torrents"
+      >
+        <span class="mr-auto px-1 font-semibold" aria-live="polite">
+          {{ selection().length }} selected
+        </span>
+        <button hlmBtn variant="outline" class="h-11 px-4" [disabled]="busy()" (click)="pauseSelected()">
+          Pause
+        </button>
+        <button hlmBtn variant="outline" class="h-11 px-4" [disabled]="busy()" (click)="resumeSelected()">
+          Resume
+        </button>
+        @if (labels().length > 0) {
+          <button
+            hlmBtn
+            variant="outline"
+            class="h-11 px-4"
+            [attr.aria-expanded]="labelling()"
+            (click)="labelling.set(!labelling())"
+          >
+            Labels
+          </button>
+        }
+        <button hlmBtn variant="outline" class="h-11 px-4" [disabled]="busy()" (click)="removeDialog.open()">
+          Remove…
+        </button>
+        <button hlmBtn variant="ghost" class="h-11 px-4" (click)="clearSelection()">Clear</button>
+        @if (labelling() && labels().length > 0) {
+          <div class="flex basis-full flex-wrap items-center gap-2 border-t pt-3" role="group" aria-label="Labels on the selected torrents">
+            @for (label of selectionLabels(); track label.id) {
+              <button
+                type="button"
+                [attr.aria-pressed]="label.pressed"
+                [disabled]="busy()"
+                class="border-input bg-card aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-[pressed=mixed]:border-primary focus-visible:ring-ring/50 h-10 rounded-md border px-3.5 text-sm outline-none focus-visible:ring-3 disabled:opacity-60 aria-[pressed=mixed]:border-dashed"
+                (click)="toggleLabelOnSelected(label.id, label.pressed)"
+              >
+                {{ label.name }}{{ label.pressed === 'mixed' ? ' (some)' : '' }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <hlm-alert-dialog #removeDialog="hlmAlertDialog">
+      <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+        <hlm-alert-dialog-header>
+          <h2 hlmAlertDialogTitle>
+            Remove {{ selection().length }} {{ selection().length === 1 ? 'torrent' : 'torrents' }}?
+          </h2>
+          <p hlmAlertDialogDescription>
+            You can keep the downloaded files on disk, or permanently delete them as well.
+          </p>
+        </hlm-alert-dialog-header>
+        <hlm-alert-dialog-footer>
+          <button hlmAlertDialogCancel class="h-11 px-4">Cancel</button>
+          <button
+            hlmAlertDialogAction
+            variant="outline"
+            class="h-11 px-4"
+            (click)="removeSelected(false); ctx.close()"
+          >
+            Remove, keep the files
+          </button>
+          <button
+            hlmAlertDialogAction
+            variant="destructive"
+            class="h-11 px-4"
+            (click)="removeSelected(true); ctx.close()"
+          >
+            Remove and delete the files
+          </button>
+        </hlm-alert-dialog-footer>
+      </hlm-alert-dialog-content>
+    </hlm-alert-dialog>
+  }
+</div>

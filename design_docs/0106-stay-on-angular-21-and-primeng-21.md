@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-10-27; ignore list extended and advisory handling added 2026-11-07). Revises the npm part of [[0105-dependency-updates-and-scanning]].
 Applies [[0051-stability-as-a-standing-consideration]].
+Revised by [[0108-ui-rebuild-structure-identity-and-component-library]] (2026-12-28): the UI is to
+be rebuilt without PrimeNG, so the Optimus UI route under "When to revisit" is no longer the plan.
+This doc's handling of Angular 21 and its advisories stands until that rebuild lands.
 
 ## Problem
 

@@ -1,0 +1,135 @@
+/*
+ * GrimTorrenter design tokens - the "Night watch" identity and its light counterpart.
+ * See design_docs/0108 (identity) and design_docs/0109 (how these are wired up).
+ *
+ * Two groups of variables:
+ *   1. The names spartan/ui's Helm components read (--background, --primary, --border ...).
+ *      Setting them here is the whole of this app's component theming.
+ *   2. This app's own roles that spartan has no name for (--attention, --ok, --download ...).
+ *
+ * Light values sit on :root; the dark values apply under a `dark` class on <html>, which is the
+ * selector spartan's Tailwind preset uses for its `dark:` variant. ThemeService sets that class.
+ *
+ * Colour roles, the same in both themes:
+ *   --primary     anything pressable, and download
+ *   --attention   only things that need the user; never decoration
+ *   --ok          healthy states, and upload
+ */
+
+:root {
+  color-scheme: light;
+
+  --radius: 0.625rem;
+
+  --background: #f3f5f9;
+  --foreground: #131a26;
+  --card: #ffffff;
+  --card-foreground: #131a26;
+  --popover: #ffffff;
+  --popover-foreground: #131a26;
+  --primary: #1f55c7;
+  --primary-foreground: #ffffff;
+  --secondary: #e6eaf1;
+  --secondary-foreground: #131a26;
+  --muted: #eef1f6;
+  --muted-foreground: #4e5b70;
+  --accent: #e1eafb;
+  --accent-foreground: #163f96;
+  --destructive: #b3261e;
+  --border: #d5dbe5;
+  --input: #b4becc;
+  --ring: #1f55c7;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #131a26;
+  --sidebar-primary: #1f55c7;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e1eafb;
+  --sidebar-accent-foreground: #163f96;
+  --sidebar-border: #d5dbe5;
+  --sidebar-ring: #1f55c7;
+
+  --chart-1: #1f55c7;
+  --chart-2: #0f6e55;
+  --chart-3: #8a5200;
+  --chart-4: #4e5b70;
+  --chart-5: #5b7fc4;
+
+  --attention: #8a5200;
+  --attention-surface: #fcefd2;
+  --ok: #0f6e55;
+  --download: #1f55c7;
+  --download-soft: #c7d8f7;
+  --upload: #0f6e55;
+  --border-soft: #e6eaf1;
+  --track: #d5dbe5;
+  --mark: #d9921e;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #10151f;
+  --foreground: #e9edf3;
+  --card: #19202e;
+  --card-foreground: #e9edf3;
+  --popover: #1f2838;
+  --popover-foreground: #e9edf3;
+  --primary: #8ab4ff;
+  --primary-foreground: #0d1320;
+  --secondary: #263043;
+  --secondary-foreground: #e9edf3;
+  --muted: #222c3e;
+  --muted-foreground: #9fabbd;
+  --accent: #1e2c47;
+  --accent-foreground: #b5cfff;
+  --destructive: #f28b82;
+  --border: #2f3a4e;
+  --input: #3b475c;
+  --ring: #8ab4ff;
+
+  --sidebar: #19202e;
+  --sidebar-foreground: #e9edf3;
+  --sidebar-primary: #8ab4ff;
+  --sidebar-primary-foreground: #0d1320;
+  --sidebar-accent: #1e2c47;
+  --sidebar-accent-foreground: #b5cfff;
+  --sidebar-border: #2f3a4e;
+  --sidebar-ring: #8ab4ff;
+
+  --chart-1: #8ab4ff;
+  --chart-2: #7fd4b5;
+  --chart-3: #f0b254;
+  --chart-4: #9fabbd;
+  --chart-5: #6f8fc4;
+
+  --attention: #f0b254;
+  --attention-surface: #3a2e17;
+  --ok: #7fd4b5;
+  --download: #8ab4ff;
+  --download-soft: #2c4470;
+  --upload: #7fd4b5;
+  --border-soft: #263043;
+  --track: #2f3a4e;
+  --mark: #f0b254;
+}
+
+/* Makes this app's own roles and typefaces available as Tailwind utilities
+ * (text-attention, bg-attention-surface, border-border-soft, font-display ...). */
+@theme inline {
+  --color-attention: var(--attention);
+  --color-attention-surface: var(--attention-surface);
+  --color-ok: var(--ok);
+  --color-download: var(--download);
+  --color-download-soft: var(--download-soft);
+  --color-upload: var(--upload);
+  --color-border-soft: var(--border-soft);
+  --color-track: var(--track);
+  --color-mark: var(--mark);
+}
+
+@theme {
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+}

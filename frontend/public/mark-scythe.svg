@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44">
+  <!-- The skull with a scythe, used where the mark is large (design_docs/0108). -->
+  <rect width="44" height="44" rx="10" fill="#19202e"/>
+  <path d="M34.5 39L31 7" stroke="#9fabbd" stroke-width="2" stroke-linecap="round"/>
+  <path d="M31.6 6.2C22.5 3 12.5 5 6.5 12.5C13 9.6 22.5 9.3 31.2 11.6z" fill="#e9edf3"/>
+  <g transform="translate(2.5 9.5) scale(0.78)">
+    <path d="M22 8C14 8 9 13.5 9 20.5c0 4 1.8 7 4.5 9V33a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-3.5c2.7-2 4.5-5 4.5-9C35 13.5 30 8 22 8z" fill="#f0b254"/>
+    <circle cx="17" cy="21" r="3.3" fill="#19202e"/>
+    <circle cx="27" cy="21" r="3.3" fill="#19202e"/>
+    <path d="M22 25.2l-1.7 3.2h3.4z" fill="#19202e"/>
+    <path d="M19 31.5V35M22 31.5V35M25 31.5V35" stroke="#19202e" stroke-width="1.4"/>
+  </g>
+</svg>

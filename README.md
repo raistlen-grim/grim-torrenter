@@ -15,8 +15,9 @@ BitTorrent protocol is implemented directly in Java rather than wrapping an exis
 - Per-file priorities and skipping, labels with filtering, seeding limits (ratio and time).
 - Global and per-torrent speed limits, with a daily schedule.
 - IP blocklist and SOCKS5 proxy support.
-- Live web UI: torrent list with multi-select, a details panel (files, peers, trackers,
-  pieces), an event log, and a health page.
+- Live web UI that works on a phone as well as a desktop: an inbox of what needs you, the
+  library, a page per torrent (files, peers, sources, pieces, speed), an engine page with
+  health checks, and an activity log. Light and dark themes.
 - Optional password protection for the UI and API.
 - Works as a download client for Sonarr, Radarr and Scryer, which connect to it as if it were
   qBittorrent.
@@ -99,14 +100,14 @@ are the same in each.
 | `data/watch` | You want to use the watch folder. | A `.torrent` or `.magnet` file dropped here is added automatically, once the watch folder is switched on in Settings. |
 | `8080:8080` | Port 8080 is already in use on your machine. | Where the web UI is reached. Change only the first number: `8087:8080` puts it on <http://localhost:8087>. |
 | `6881`, all five | Your network throttles 6881, or the port is taken. | The BitTorrent port. `GRIMTORRENTER_LISTEN_PORT` is the port the app tells other peers to connect to, and the two `6881:6881` port mappings are what lets them in, so every one of the five must be the same number. |
-| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of the UI (`:0.9.0`), stays put until you change it. |
+| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.9.0`), stays put until you change it. |
 
 If you cloned the repository instead, its `docker-compose.yml` is the Compose example with each
 of these values read from a `.env` file; `.env.example` lists them.
 
 ### After the first start
 
-1. **Open the Health page** (sidebar). It checks that the folders are writable, shows whether
+1. **Open the Engine page.** It checks that the folders are writable, shows whether
    any incoming connection has been received, and tells you which build is running. Anything
    marked *Failed* comes with the fix.
 2. **Forward the BitTorrent port** on your router to this machine, TCP and UDP. Without it you
@@ -121,7 +122,7 @@ of these values read from a `.env` file; `.env.example` lists them.
 
 The app runs as `PUID:PGID`, not root. It takes ownership of the config folder itself, but it
 never changes ownership of your downloads or watch folders, because other software often shares
-them. If it can't write to one, the container log and the Health page both say so. Fix it on the
+them. If it can't write to one, the container log and the Engine page both say so. Fix it on the
 host:
 
 ```sh
@@ -200,8 +201,8 @@ docker exec grimtorrenter wget -qO- https://ifconfig.me/ip; echo
 **If the VPN runs on the same machine as Docker, the container may not be able to reach the
 internet at all.** Some VPN clients don't pass on traffic from Docker's own network (NordVPN on
 Linux is one); the machine itself works normally, but every torrent stays at 0 peers. The
-Health page's *Trackers* row warns that none are answering, and the Trackers tab shows them
-timing out. To check, compare the machine with the container:
+Engine page's *Trackers* row warns that none are answering, and each torrent's page shows
+its trackers timing out. To check, compare the machine with the container:
 
 ```sh
 curl -sS -o /dev/null -w "host: %{http_code}\n" https://example.com/
@@ -332,27 +333,11 @@ This is the fallback, not the recommendation. The app sees neither progress nor 
 removes anything, and decides a download is finished when its files stop changing, which a
 stalled download can look like.
 
-## Keyboard shortcuts
+## Keyboard and screen readers
 
-On the torrent list. A shortcut acts on the ticked rows if there are any, otherwise on the
-current row (the row with keyboard focus, or the one open in the details panel).
-
-| Key | Action |
-|---|---|
-| `↑` / `↓` | Move to the previous or next row. An open details panel follows. |
-| `Space` | Tick or untick the current row. |
-| `Shift` + `Space` | Extend the ticked range to the current row. |
-| `Enter` | Pause what is running; if nothing is, resume what is paused. |
-| `Delete` / `Backspace` | Open the remove dialog. |
-| `I` | Open details: the torrent's own, or a summary when two or more rows are ticked. |
-| `/` | Jump to the filter field. |
-| `Esc` | Clear the filter if you're in it; otherwise close the details panel; otherwise clear the ticked rows. |
-
-With the mouse: click a row to open its details, `Ctrl`/`Cmd`-click to tick it, `Shift`-click to
-tick a range, right-click for the full menu.
-
-Shortcuts are ignored while you are typing in a field, while a dialog or menu is open, and when
-`Ctrl`, `Cmd` or `Alt` is held.
+Every control is reachable with `Tab` and works with `Enter` or `Space`; there are no
+single-key shortcuts. On a speed graph, focus the graph and use `←` / `→` (or `Home` / `End`)
+to read one moment's figures, or open *Show as a table* for all of them.
 
 ## Known limitations
 
@@ -361,10 +346,10 @@ Please don't report these as bugs.
 - **IPv4 only.** No IPv6 peers, and the blocklist takes IPv4 ranges only.
 - **BitTorrent v1 only.** No v2 or hybrid torrents.
 - **No automatic port forwarding.** There is no UPnP or NAT-PMP, so the BitTorrent port has to
-  be forwarded on your router by hand. Until it is, the Health page shows no incoming
+  be forwarded on your router by hand. Until it is, the Engine page shows no incoming
   connections; downloads still work.
 - **Behind a VPN, incoming connections usually don't work.** Peers would have to reach you
-  through the VPN, and most VPNs don't forward ports, so the Health page shows no incoming
+  through the VPN, and most VPNs don't forward ports, so the Engine page shows no incoming
   connections however your router is set up. Downloads still work over outgoing connections,
   with fewer peers and a slower start - provided the container can reach the internet at all;
   see [Running behind a VPN](#running-behind-a-vpn). A port forwarded by the VPN provider works
@@ -379,9 +364,8 @@ Please don't report these as bugs.
   moved afterwards. Set file priorities from the Files tab once it's added.
 - **Deleting a torrent's files from the downloads folder doesn't remove the torrent.** After a
   restart or a recheck it shows an error saying the files are missing, and downloads nothing.
-  Remove it from the list, or use *Force recheck* to download the files again. A file deleted
+  Remove it from the list, or use *Check the files again* to download the files again. A file deleted
   while its torrent is running isn't noticed until then.
-- **The UI is laid out for a desktop browser.** It is not adapted to phones.
 - **With a SOCKS5 proxy, DHT, µTP, local discovery and incoming connections are switched off**
   by default, so nothing bypasses the proxy. Changing that needs a restart.
 - **No HTTPS.** See above.
@@ -390,9 +374,9 @@ Please don't report these as bugs.
 
 Open an issue at <https://github.com/raistlen-grim/grim-torrenter/issues> with:
 
-- the version shown in the bar at the bottom of the UI (also on the Health page);
+- the version shown at the bottom of every page (also on the Engine page);
 - what you did, what you expected, and what happened;
-- a screenshot of the Health page if it's a setup or connection problem;
+- a screenshot of the Engine page if it's a setup or connection problem;
 - the container log from around the time it happened:
 
   ```sh
@@ -478,4 +462,4 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The full text i
 In practice: you may use, modify and share it, and if you run a modified version for other people
 to use over a network, you must make your modified source available to them. The *Source* link at
 the bottom of the UI points at the code this build came from; if you run a modified version,
-point it at yours (`SOURCE_URL` in `frontend/src/app/shell/app-footer/app-footer.ts`).
+point it at yours (`SOURCE_URL` in `frontend/src/app/shell/shell.ts`).

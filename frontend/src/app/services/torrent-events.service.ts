@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { AttentionItem } from '../models/attention.model';
 import { LibraryEvent } from '../models/events.model';
 import { Torrent, TransferStats } from '../models/torrent.model';
 import { TorrentEventMessage, parseEventMessage } from '../shared/event-message';
@@ -45,6 +46,11 @@ export class TorrentEventsService {
   private readonly latestTransfer = signal<TransferStats | null>(null);
   readonly transfer = this.latestTransfer.asReadonly();
 
+  /** What needs the user, as the server last sent it (design_docs/0110) - null until the first
+   * "attention" message, which is not the same as an empty list. */
+  private readonly latestAttention = signal<AttentionItem[] | null>(null);
+  readonly attention = this.latestAttention.asReadonly();
+
   /** Library events pushed since this service connected (app start, not page mount) - newest
    * first. EventsPage merges this with its own REST-loaded page of older history rather than
    * this service owning that merge, since it has no reason to know about the REST endpoint
@@ -83,6 +89,7 @@ export class TorrentEventsService {
     }
     this.torrentsByHash.set(new Map());
     this.latestTransfer.set(null);
+    this.latestAttention.set(null);
     this.recentLibraryEvents.set([]);
   }
 
@@ -167,6 +174,9 @@ export class TorrentEventsService {
         break;
       case 'transfer':
         this.latestTransfer.set(message.payload);
+        break;
+      case 'attention':
+        this.latestAttention.set(message.payload.items);
         break;
     }
   }

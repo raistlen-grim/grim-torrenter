@@ -1,15 +1,18 @@
+import { Attention } from '../models/attention.model';
 import { LibraryEvent } from '../models/events.model';
 import { Label, Torrent, TransferStats } from '../models/torrent.model';
 
 /** A /ws/torrents message, matching the backend's TorrentEventMessage envelope: a full snapshot
  * (design_docs/0019), one torrent's state change, a library event (design_docs/0055), the
- * label list (design_docs/0077), or the engine-wide transfer figures (design_docs/0102). */
+ * label list (design_docs/0077), the engine-wide transfer figures (design_docs/0102), or the
+ * list of what needs the user (design_docs/0110). */
 export type TorrentEventMessage =
   | { type: 'snapshot'; payload: Torrent[] }
   | { type: 'state-changed'; payload: Torrent }
   | { type: 'event'; payload: LibraryEvent }
   | { type: 'labels'; payload: Label[] }
-  | { type: 'transfer'; payload: TransferStats };
+  | { type: 'transfer'; payload: TransferStats }
+  | { type: 'attention'; payload: Attention };
 
 /**
  * Parses and checks one WebSocket frame. Returns null for anything that isn't a message this
@@ -43,9 +46,21 @@ export function parseEventMessage(data: unknown): TorrentEventMessage | null {
       return Array.isArray(payload) && payload.every(isLabel) ? { type: 'labels', payload } : null;
     case 'transfer':
       return isTransfer(payload) ? { type: 'transfer', payload } : null;
+    case 'attention':
+      return isAttention(payload) ? { type: 'attention', payload } : null;
     default:
       return null;
   }
+}
+
+function isAttention(value: unknown): value is Attention {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(
+      (item) => isRecord(item) && typeof item['id'] === 'string' && typeof item['kind'] === 'string',
+    )
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
