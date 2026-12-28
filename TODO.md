@@ -134,6 +134,30 @@ tracker never raise an item on their own; they appear as the reason inside one.
   carries stalled torrents (with how long, and the reason from `etaStatus`), missing files,
   watch-folder failures and long-waiting magnets, so any client gets the same list. Sent as a
   kind and fields, per the item above, not as text.
+- **Finished downloads in the Inbox** (asked for 2026-12-28). Someone waiting for a download
+  opens the app to see whether it is done, and today has to go to the Library to find out. The
+  Inbox should also be where the app tells you what you were waiting for, not only what is
+  wrong: a "Finished" item when a torrent completes, shown apart from (and below) the items
+  that need action, and in a calm colour, not amber.
+  - This widens the rule above from "an outcome is at risk" to "an outcome is at risk, or one
+    you were waiting for has arrived". Still outcomes only: no item for a torrent starting, a
+    tracker answering or a peer connecting. Wants an update to `design_docs/0110` and to
+    principle 1 of `design_docs/0108`.
+  - **It needs dismissing**, since "finished" is an event, not a state that clears itself: a
+    Dismiss button per item and "Dismiss all". This is the same stored acknowledgement the
+    "added and never arrived" items need, so design them together: where it is stored (so it
+    survives a restart and is the same in every browser), and when old items expire unasked
+    (a week, or the newest N), so the list cannot grow without bound.
+  - **Actions on a finished item** to consider: open the torrent, pause it, and something like
+    "Keep seeding until I say otherwise", which would set that torrent's ratio and time limits
+    to unlimited (`design_docs/0072`) and dismiss the item. Show what will otherwise happen
+    ("Seeding until ratio 2.0") so the choice is informed.
+  - **The count beside "Inbox"**: decide whether finished items add to it or get a separate,
+    quieter mark, so a number there still means "something needs you".
+  - Open questions: whether a torrent that arrives already complete (added for seeding, or
+    found complete on a recheck) counts as finished; whether a library that finishes dozens
+    at once (Sonarr, a watch folder) gets one item each or one grouped item; and whether an
+    app that drives this client through the qBittorrent API should suppress them.
 - **Persist a "last incoming connection" time.** Today's `incoming` health check
   (`design_docs/0086`) is counted since start and held in memory, so it can't see "it used to work
   and stopped" and reads "none" after every restart.
