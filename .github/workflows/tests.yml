@@ -1,0 +1,58 @@
+# Runs the backend and frontend tests, and a production build of the frontend, on every pull
+# request and on every push to main. Publishes nothing and holds no secrets. See
+# design_docs/0111.
+
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Read-only: these jobs run code from the pull request, including a dependency update's new
+# packages, so they are given nothing worth taking. `pull_request` (never `pull_request_target`)
+# keeps it that way for a fork.
+permissions:
+  contents: read
+
+# Actions are pinned to full commit SHAs, as in release.yml; Dependabot updates both files.
+
+# A new push to the same pull request replaces the run in progress. Runs on main are left to
+# finish, so every commit there has a result.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend-tests:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: mvn -B test
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22' # the Dockerfile's frontend stage
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false
+      # The tests don't bundle the global styles or check the size budgets; the build does, and
+      # it is what the Dockerfile runs.
+      - run: npx ng build

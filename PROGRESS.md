@@ -6,6 +6,18 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**The web UI was rebuilt from scratch (2026-12-28, released as 0.11.0).**
+PrimeNG is gone; the UI is Angular 21 on spartan/ui and Tailwind, with its own identity, light
+and dark themes, and a layout that works on a phone. Its places are the Inbox (what needs you,
+decided by the server), the Library, a page per torrent, Add, Engine (health, throughput,
+headroom), Activity and Settings. Structure, principles and the stage-by-stage build log are in
+[[0108-ui-rebuild-structure-identity-and-component-library]]; tokens, fonts and theming in
+[[0109-design-tokens-and-theming-for-the-rebuilt-ui]]; the server's attention list
+(`GET /api/attention`, the one backend change) in [[0110-server-decided-attention-list]].
+Entries below that describe screens (the torrent list, details panel, sidebar, footer, style
+guide passes) are the history of the old UI; the engine and API entries still hold. What is
+left is in `TODO.md` ("UI rebuild: left over" and the attention list's second slice).
+
 **Phase 1 (MVP) and Phase 2 (usable day to day) are functionally
 complete**, per the phased scope in [[0009-phased-scope]]:
 

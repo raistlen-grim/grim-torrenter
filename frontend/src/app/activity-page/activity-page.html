@@ -1,0 +1,76 @@
+<div class="flex flex-col gap-5">
+  <h1 class="font-display text-3xl font-bold">Activity</h1>
+
+  <div class="flex flex-wrap gap-2" role="group" aria-label="Show">
+    @for (option of filters; track option.id) {
+      <button
+        type="button"
+        [attr.aria-pressed]="filter() === option.id"
+        class="border-input bg-card aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:ring-ring/50 h-10 rounded-full border px-3.5 text-sm font-medium outline-none focus-visible:ring-3"
+        (click)="setFilter(option.id)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  @if (loadFailed()) {
+    <div class="bg-attention-surface flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border p-4" role="alert">
+      <p class="min-w-0 flex-[1_1_16rem]">
+        The stored history could not be loaded. Events from now on still appear here.
+      </p>
+      <button hlmBtn variant="outline" class="h-11 px-4" (click)="load()">Try again</button>
+    </div>
+  }
+
+  @for (day of days(); track day.key) {
+    <section class="bg-card rounded-xl border" [attr.aria-labelledby]="'day-' + day.key">
+      <h2 [id]="'day-' + day.key" class="font-display px-4 pt-4 pb-2 text-lg font-bold">
+        {{ day.heading }}
+      </h2>
+      <ul class="divide-border-soft divide-y">
+        @for (event of day.events; track event.key) {
+          <li class="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-4 py-3">
+            <span class="text-muted-foreground w-12 font-mono text-xs tabular-nums">{{ event.time }}</span>
+            <span
+              class="text-sm font-semibold"
+              [class.text-destructive]="event.tone === 'problem'"
+              [class.text-ok]="event.tone === 'good'"
+            >
+              {{ event.label }}
+            </span>
+            <span class="min-w-0 flex-[1_1_16rem] text-sm wrap-anywhere">
+              @if (event.name) {
+                @if (event.link; as infoHash) {
+                  <a
+                    [routerLink]="['/torrents', infoHash]"
+                    class="text-primary underline-offset-4 hover:underline"
+                  >{{ event.name }}</a>
+                } @else {
+                  {{ event.name }}
+                }
+              }
+              @if (event.message) {
+                <span class="text-muted-foreground">{{ event.name ? ' · ' : '' }}{{ event.message }}</span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    @if (loaded()) {
+      <div class="bg-card rounded-xl border p-8">
+        <p class="font-semibold">
+          {{ filter() === 'all' ? 'Nothing has happened yet.' : 'Nothing of this kind has happened.' }}
+        </p>
+      </div>
+    }
+  }
+
+  @if (hasMore()) {
+    <button hlmBtn variant="outline" class="h-11 self-start px-4" (click)="showEarlier()">
+      Show earlier
+    </button>
+  }
+</div>

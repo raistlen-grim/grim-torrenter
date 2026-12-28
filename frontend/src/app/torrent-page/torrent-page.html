@@ -1,0 +1,147 @@
+<div class="flex flex-col gap-6">
+  <a
+    routerLink="/library"
+    class="text-primary focus-visible:ring-ring/50 -my-2 inline-flex min-h-11 items-center self-start rounded-md text-sm font-medium outline-none hover:underline focus-visible:ring-3"
+  >
+    Back to Library
+  </a>
+
+  @let torrent = this.torrent();
+  @let offer = this.offer();
+  @let sentence = this.sentence();
+
+  @if (torrent && offer && sentence) {
+    <header class="flex flex-col gap-3">
+      <h1 class="font-display text-2xl font-bold wrap-anywhere md:text-3xl">{{ torrent.name }}</h1>
+      <app-labels-editor [torrent]="torrent" />
+      <!-- polite: read out when the state changes, without interrupting. -->
+      <p
+        class="text-lg"
+        aria-live="polite"
+        [class.text-attention]="sentence.tone === 'attention'"
+      >
+        {{ sentence.text }}
+      </p>
+
+      <div class="flex flex-wrap gap-2">
+        <button hlmBtn class="h-11 px-4" [disabled]="offer.changeBlocked" (click)="togglePause()">
+          {{ offer.paused ? 'Resume' : 'Pause' }}
+        </button>
+        @if (offer.canLookForPeers) {
+          <button hlmBtn variant="outline" class="h-11 px-4" (click)="commands.reannounce(torrent)">
+            Look for more peers
+          </button>
+        }
+        <button hlmBtn variant="outline" class="h-11 px-4" [hlmDropdownMenuTrigger]="more">
+          More
+        </button>
+      </div>
+    </header>
+
+    <ng-template #more>
+      <hlm-dropdown-menu class="w-64">
+        <button hlmDropdownMenuItem class="min-h-11" (triggered)="commands.copyMagnetLink(torrent)">
+          Copy magnet link
+        </button>
+        <button
+          hlmDropdownMenuItem
+          class="min-h-11"
+          [disabled]="!offer.canRecheck"
+          (triggered)="commands.recheck(torrent)"
+        >
+          Check the files again
+        </button>
+        <hlm-dropdown-menu-separator />
+        <button
+          hlmDropdownMenuItem
+          class="min-h-11"
+          [disabled]="offer.changeBlocked"
+          (triggered)="remove(false)"
+        >
+          Remove, keep the files
+        </button>
+        <button
+          hlmDropdownMenuItem
+          variant="destructive"
+          class="min-h-11"
+          [disabled]="offer.changeBlocked"
+          (triggered)="deleteDialog.open()"
+        >
+          Remove and delete the files…
+        </button>
+      </hlm-dropdown-menu>
+    </ng-template>
+
+    <hlm-alert-dialog #deleteDialog="hlmAlertDialog">
+      <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+        <hlm-alert-dialog-header>
+          <h2 hlmAlertDialogTitle>Delete the downloaded files?</h2>
+          <p hlmAlertDialogDescription>
+            The files for "{{ torrent.name }}" will be permanently deleted from disk.
+          </p>
+        </hlm-alert-dialog-header>
+        <hlm-alert-dialog-footer>
+          <button hlmAlertDialogCancel class="h-11 px-4">Keep the files</button>
+          <button
+            hlmAlertDialogAction
+            variant="destructive"
+            class="h-11 px-4"
+            (click)="remove(true); ctx.close()"
+          >
+            Delete the files
+          </button>
+        </hlm-alert-dialog-footer>
+      </hlm-alert-dialog-content>
+    </hlm-alert-dialog>
+
+    @if (offer.hasDetails) {
+      <section class="bg-card flex flex-col gap-4 rounded-xl border p-4" aria-label="Progress and figures">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 font-mono text-sm tabular-nums">
+          <span>
+            <span class="text-download">Down</span> {{ torrent.downloadRateBytesPerSec | formatRate }}
+            ·
+            <span class="text-upload">Up</span> {{ torrent.uploadRateBytesPerSec | formatRate }}
+          </span>
+          @if (offer.showBar) {
+            <span>{{ offer.barWidth }}</span>
+          }
+        </div>
+        @if (offer.showBar) {
+          <div class="bg-track h-2 rounded-full" aria-hidden="true">
+            <div
+              class="h-2 rounded-full"
+              [class.bg-attention]="sentence.tone === 'attention'"
+              [class.bg-download]="sentence.tone !== 'attention'"
+              [style.width]="offer.barWidth"
+            ></div>
+          </div>
+        }
+        @if (offer.showBar) {
+          <app-piece-map [infoHash]="torrent.infoHash" />
+        }
+        <dl class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-4">
+          @for (fact of facts(); track fact.label) {
+            <div class="flex flex-col gap-0.5">
+              <dt class="text-muted-foreground text-sm">{{ fact.label }}</dt>
+              <dd class="font-mono text-sm tabular-nums">{{ fact.value }}</dd>
+              @if (fact.note) {
+                <dd class="text-muted-foreground text-xs">{{ fact.note }}</dd>
+              }
+            </div>
+          }
+        </dl>
+      </section>
+
+      <app-speed-section [infoHash]="torrent.infoHash" />
+      <app-sources-section [torrent]="torrent" />
+      <app-files-section [infoHash]="torrent.infoHash" />
+      <app-peers-section [infoHash]="torrent.infoHash" />
+      <app-limits-section [infoHash]="torrent.infoHash" />
+    }
+  } @else {
+    <div class="bg-card flex flex-col gap-1 rounded-xl border p-8">
+      <p class="text-lg font-semibold">This torrent is not in the library.</p>
+      <p class="text-muted-foreground">It may have been removed, or the list is still loading.</p>
+    </div>
+  }
+</div>

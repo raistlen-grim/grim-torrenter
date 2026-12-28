@@ -1,0 +1,74 @@
+/*
+ * Global stylesheet. Order matters: Tailwind's layers, then spartan/ui's preset (which defines
+ * the `dark:` variant and maps the theme variables to utilities), then this app's tokens.
+ * See design_docs/0109.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+@import './theme/tokens.css';
+
+/* The copied spartan/ui components live outside src/, so name them for Tailwind's class scan. */
+@source '../libs/ui';
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* An on/off switch drawn on a native checkbox with role="switch": it keeps the browser's own
+   keyboard, focus and form behaviour. 44px wide so it is an easy target (design_docs/0109). */
+@layer components {
+  .app-switch {
+    appearance: none;
+    position: relative;
+    width: 2.75rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--input);
+    cursor: pointer;
+    transition: background-color 150ms;
+  }
+  .app-switch::before {
+    content: '';
+    position: absolute;
+    top: 0.1875rem;
+    left: 0.1875rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 9999px;
+    background-color: var(--background);
+    transition: transform 150ms;
+  }
+  .app-switch:checked {
+    background-color: var(--primary);
+  }
+  .app-switch:checked::before {
+    transform: translateX(1.25rem);
+  }
+  .app-switch:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--ring) 50%, transparent);
+    outline-offset: 2px;
+  }
+  .app-switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-switch,
+    .app-switch::before {
+      transition: none;
+    }
+  }
+}

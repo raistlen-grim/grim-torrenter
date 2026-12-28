@@ -2,25 +2,25 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { PasswordModule } from 'primeng/password';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmLabel } from '@spartan-ng/helm/label';
 
 import { AuthService } from '../services/auth.service';
 import { TorrentEventsService } from '../services/torrent-events.service';
 import { apiErrorMessage } from '../shared/api-error';
+import { Mark } from '../shared/mark/mark';
 
 /**
- * The one screen reachable with no token at all (design_docs/0061) - rendered standalone,
- * outside the app shell entirely (see App's own isLoginRoute). A single shared password, no
+ * The one screen reachable with no token at all (design_docs/0061). A single shared password, no
  * username field - this app has exactly one torrent list per deployment, not one per account.
  * On success, starts TorrentEventsService itself (App's constructor deliberately skips that
  * when auth is required and no token exists yet) before navigating into the app.
  */
 @Component({
   selector: 'app-login-page',
-  imports: [ButtonModule, PasswordModule, ReactiveFormsModule],
+  imports: [HlmButton, HlmInput, HlmLabel, Mark, ReactiveFormsModule],
   templateUrl: './login-page.html',
-  styleUrl: './login-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LoginPage {
@@ -53,9 +53,9 @@ export class LoginPage {
         if (status === 401) {
           this.errorMessage.set('Incorrect password.');
         } else if (status === 429) {
-          this.errorMessage.set('Too many attempts - wait a moment and try again.');
+          this.errorMessage.set('Too many attempts. Wait a moment and try again.');
         } else {
-          this.errorMessage.set(apiErrorMessage(error, 'Could not log in - please try again.'));
+          this.errorMessage.set(apiErrorMessage(error, 'Could not log in. Please try again.'));
         }
       },
     });
