@@ -429,6 +429,9 @@ file (or set `COMPOSE_FILE` in `.env`, see `.env.example`):
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
+Every pull request, and every push to `main`, runs the backend tests, the frontend tests and a
+production build of the frontend (`.github/workflows/tests.yml`).
+
 To publish a release, bump `<version>` in `pom.xml` and both module poms, commit, and push a
 matching tag. The release workflow (`.github/workflows/release.yml`) checks the tag against the
 poms, runs the backend and frontend tests, and pushes `:<version>` and `:latest` for amd64 and

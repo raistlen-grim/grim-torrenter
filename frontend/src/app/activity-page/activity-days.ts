@@ -63,13 +63,17 @@ export interface ActivityDay {
   events: LibraryEvent[];
 }
 
-const dayName = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-const dayNameWithYear = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
+const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
+const month = new Intl.DateTimeFormat('en-GB', { month: 'long' });
+
+/** "Sunday 20 December", with the year when asked. Put together here from the weekday and month
+ * names, not taken whole from Intl: the punctuation of a full date differs between versions of
+ * the locale data ("Wednesday 31 December 2025" in one, "Wednesday, 31 December 2025" in
+ * another), which made the heading depend on the browser and broke a test in CI. */
+function dayName(date: Date, withYear: boolean): string {
+  const name = `${weekday.format(date)} ${date.getDate()} ${month.format(date)}`;
+  return withYear ? `${name} ${date.getFullYear()}` : name;
+}
 
 function dayKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -92,8 +96,7 @@ export function groupByDay(events: readonly LibraryEvent[], now: Date): Activity
     const key = dayKey(date);
     let day = days[days.length - 1];
     if (!day || day.key !== key) {
-      const name =
-        date.getFullYear() === now.getFullYear() ? dayName.format(date) : dayNameWithYear.format(date);
+      const name = dayName(date, date.getFullYear() !== now.getFullYear());
       const heading = key === today ? `Today, ${name}` : key === yesterday ? `Yesterday, ${name}` : name;
       day = { key, heading, events: [] };
       days.push(day);
