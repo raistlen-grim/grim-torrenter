@@ -8,7 +8,8 @@ Status: Accepted (2026-12-28). Written, not yet run. Adds to [[0103-release-work
 `.github/workflows/tests.yml` runs on every pull request and on every push to `main`:
 
 - **Backend tests:** `mvn -B test` on JDK 25.
-- **Frontend tests and build:** `npm ci`, `ng test --watch=false`, then `ng build` on Node 22.
+- **Frontend tests and build:** `npm ci`, `ng test --watch=false`, then `ng build` on Node 24
+  (Node 22 until 2026-12-29, see [[0114-angular-22]]).
 
 It uses the same versions and the same SHA-pinned actions as the release workflow, so a pull
 request that passes here should pass at release.

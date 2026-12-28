@@ -37,8 +37,25 @@ By hand:
   compressed. A budget that always warns hides the next real increase, so it now sits just
   above the current size. The 1 MB error budget is unchanged.
 
-Node is unchanged: Angular 22 needs `^22.22.3`, `^24.15.0` or `^26`, and CI and the Docker
-image build on the current Node 22.
+## Node 22 to 24 in CI and the image build (added the same day)
+
+The first CI run after the upgrade failed at `npm ci`: "Missing: chokidar@6.0.1 from lock
+file". The lockfile was written by npm 11 (`packageManager` in `package.json`, and what Node 24
+ships). CI and the Dockerfile's frontend stage ran Node 22, which ships npm 10, and npm 10
+resolves the optional `chokidar` peer of the Angular 22 build packages differently, so it
+judged the same lockfile out of sync. The local build passed because it used npm 11.
+
+CI (`tests.yml`, `release.yml`) and the Dockerfile's frontend stage now use Node 24, the
+current LTS and the version used in development. That gives one npm major everywhere, and it
+also removes the Node 22 / Node 24 difference in date formatting that failed the 0.11.0
+release's first run. Only the build stage changes; no Node runs in the shipped image.
+
+Alternatives: installing npm 11 on top of Node 22 in each of the three places (one more step
+to keep in step, and the Node difference stays), or regenerating the lockfile with npm 10
+(every later `npm install` on a development machine would undo it).
+
+The cause is inferred from the error and the npm versions; it is confirmed when CI passes on
+Node 24.
 
 ## Alternatives considered
 
