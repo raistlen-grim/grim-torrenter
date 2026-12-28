@@ -412,7 +412,7 @@ not be able to read older state, in which case start again with an empty config 
 ## Development
 
 Three parts: `grimtorrenter-engine` (plain Java, the protocol), `grimtorrenter-app` (Quarkus,
-the REST API and WebSocket), and `frontend` (Angular). Requires JDK 25, Maven and Node 22.
+the REST API and WebSocket), and `frontend` (Angular). Requires JDK 25, Maven and Node 24.
 
 ```sh
 mvn test                                  # all backend tests

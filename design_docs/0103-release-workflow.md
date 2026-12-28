@@ -23,7 +23,7 @@ Four jobs:
    it, and must be newer than every other `v*.*.*` tag. GitHub refuses a second push of an
    existing tag, so a version can't be published twice.
 2. **Backend tests** (`mvn -B test`, Temurin 25) and 3. **frontend tests** (`ng test
-   --watch=false`, Node 22 as in the Dockerfile), in parallel.
+   --watch=false`, Node 24 as in the Dockerfile; Node 22 until 2026-12-29, see [[0114-angular-22]]), in parallel.
 4. **Build and push**, only if all three pass: buildx with QEMU, `linux/amd64,linux/arm64`, tags
    `:X.Y.Z` and `:latest`, labels `org.opencontainers.image.version` and `.revision` (the commit).
    It logs in with the workflow's own `GITHUB_TOKEN` (`packages: write`), so no personal token is

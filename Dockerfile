@@ -6,7 +6,7 @@
 # long. Only the runtime stage is per-platform. See design_docs/0103.
 
 # ---- Frontend build ----
-FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-build
+FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-build
 WORKDIR /frontend
 COPY frontend/package*.json ./
 RUN npm ci
