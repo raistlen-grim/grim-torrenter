@@ -7,7 +7,7 @@
   <parent>
     <groupId>com.grimtorrenter</groupId>
     <artifactId>grimtorrenter</artifactId>
-    <version>0.12.0</version>
+    <version>0.13.0</version>
   </parent>
 
   <artifactId>grimtorrenter-engine</artifactId>

@@ -6,6 +6,23 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**The Inbox also tells you what has finished, and when the engine is cut off (2026-12-29,
+released as 0.13.0).** The attention list's second slice ([[0115-attention-list-second-slice]]).
+- Items are now problems or notices, counted apart beside "Inbox".
+- A finished download is a notice under "Finished": when it finished, whether it is seeding
+  and until what limit, how much it has uploaded and where the files are. From there: stop
+  seeding, keep seeding with no limit, open, remove (keeping the files) or dismiss. Dismissals
+  are stored on the server (`attention.json`), so they are the same in every browser and
+  survive a restart. A notice goes after 7 days, except a torrent still seeding with no limit.
+  Nothing that finished before the upgrade is listed.
+- "GrimTorrenter can't reach the network" is raised when every tracker in use has failed and
+  no peer has been connected for 10 minutes, and says when name lookups are what is failing.
+- Each torrent records how it was added. A setting, off by default, leaves finished downloads
+  that another app added through the qBittorrent-compatible API out of the Inbox.
+- The README's gluetun example restarts GrimTorrenter when gluetun is restarted
+  ([[0104-vpn-container-as-the-recommended-vpn-setup]]).
+- Still to check by hand on a running instance: see `TODO.md`.
+
 **Framework upgrades and shutdown fixes (2026-12-29, released as 0.12.0).**
 No new features; the platform underneath moved.
 - Backend on Quarkus 4 with Jackson 3 ([[0113-quarkus-4-and-jackson-3]]). An existing
@@ -29,7 +46,7 @@ headroom), Activity and Settings. Structure, principles and the stage-by-stage b
 (`GET /api/attention`, the one backend change) in [[0110-server-decided-attention-list]].
 Entries below that describe screens (the torrent list, details panel, sidebar, footer, style
 guide passes) are the history of the old UI; the engine and API entries still hold. What is
-left is in `TODO.md` ("UI rebuild: left over" and the attention list's second slice).
+left is in `TODO.md` ("UI rebuild: left over").
 
 **Phase 1 (MVP) and Phase 2 (usable day to day) are functionally
 complete**, per the phased scope in [[0009-phased-scope]]:

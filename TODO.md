@@ -136,12 +136,12 @@ tracker never raise an item on their own; they appear as the reason inside one.
   kind and fields, per the item above, not as text.
 - **Finished downloads in the Inbox: written 2026-12-29, see `design_docs/0115`** (all three
   steps; the notes below are the original ask, kept for the reasoning). Still to do:
-  - Build and run step 2, then check it by hand: a download finishing appears under
+  - Check step 2 by hand (it builds and passes its tests): a download finishing appears under
     "Finished"; Dismiss and "Dismiss all" hold across a second browser and a restart; Stop
     seeding, Keep seeding with no limit and Remove each do what they say.
-  - Step 3 is written (the "added via" marker and the setting, off by default, to leave out
-    downloads other apps asked for): build and run it, then check by hand with a torrent added
-    through the qBittorrent-compatible API that the setting hides and shows its notice.
+  - Check step 3 by hand (it builds and passes its tests): with a torrent added through the
+    qBittorrent-compatible API, the setting "Leave out downloads other apps asked for" hides
+    its notice, and switching it off shows it again.
   - A torrent added already complete also gets a "Finished" item, because the engine keeps
     nothing that tells it from a real download. Decide after using it whether that needs a
     persisted "downloaded here" figure.

@@ -1,7 +1,7 @@
 # 0115 - Attention list, second slice: finished downloads and "the engine is cut off"
 
-Status: Accepted (2026-12-29, decisions at the end). Steps 1 and 2 build and pass their tests;
-step 3 written, not yet built or run (see "Build progress"). Extends
+Status: Accepted (2026-12-29, decisions at the end). All three steps build and pass their tests;
+the checks by hand in `TODO.md` are still to do (see "Build progress"). Extends
 [[0110-server-decided-attention-list]] and revises principle 1 of
 [[0108-ui-rebuild-structure-identity-and-component-library]].
 
@@ -229,7 +229,7 @@ Inbox with the same items already dismissed.
 
 ## Build progress
 
-**Step 1 (2026-12-29): written, not yet built or run.**
+**Step 1 (2026-12-29): builds and passes its tests.**
 
 - Engine: `TrackerStatus.lastErrorKind`, set in `TrackedTrackerClient.recordFailure()` from
   `TrackerErrors.kind()`.
@@ -245,7 +245,7 @@ Inbox with the same items already dismissed.
 - Tests: `AttentionServiceTest` (the run starting, ending, the limit, ordering, the counts),
   `HealthServiceTest` (the summary), `TrackerErrorsTest` (the kind), `attention-card.spec.ts`.
 
-**Step 2 (2026-12-29): written, not yet built or run.**
+**Step 2 (2026-12-29): builds and passes its tests.**
 
 - App: `AttentionAcknowledgements` (the store), `Kind.FINISHED` with its fields on `Item`,
   `AttentionView` now also carrying `noticeRetentionDays` and `moreFinished` and capping the
@@ -261,7 +261,7 @@ Inbox with the same items already dismissed.
   count beside "Inbox"; dismiss it in one browser and it should go from another within a
   couple of seconds, and stay gone after a restart.
 
-**Step 3 (2026-12-29): written, not yet built or run.**
+**Step 3 (2026-12-29): builds and passes its tests.**
 
 - **The fact.** Engine: `AddedVia` (`REST_API`, `QBITTORRENT_API`, `WATCH_FOLDER`), a fourth
   component of `AddOptions`, stored as a `.grimtorrenter-added-via` marker in the torrent's
