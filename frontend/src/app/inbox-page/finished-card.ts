@@ -42,6 +42,11 @@ function howLong(minutes: number): string {
 }
 
 function seedingSentence(item: AttentionItem): string {
+  if (item.checking) {
+    // After a restart every torrent is checked before it carries on. "Not seeding" would be
+    // true and misleading.
+    return 'Checking its files.';
+  }
   if (!item.seeding) {
     return 'Not seeding.';
   }

@@ -293,6 +293,19 @@ Inbox with the same items already dismissed.
   finish, and it is listed; switch "Leave out downloads other apps asked for" on in Settings,
   Inbox and it goes within a couple of seconds; switch it off and it comes back.
 
+**After 0.13.1 (2026-12-29), from the first real notice on the deployment.** Written, not yet
+built or run.
+
+- `path` is absolute. The engine can hold the content path relative to its working directory
+  (`downloads/...` in the container), which says nothing to someone looking for the files.
+- `checking` on a `FINISHED` item: the torrent's files are being checked now, as every
+  torrent's are after a restart. The client says "Checking its files." where it would have said
+  "Not seeding.", and offers no seeding action meanwhile.
+- A torrent being checked counts with one that is seeding for the "no limit never expires"
+  rule. Without this an old notice for a torrent seeding with no limit dropped out for the
+  length of the check after every restart; and if it had been dismissed, the pruning pass could
+  forget the dismissal in that window, so the notice came back afterwards.
+
 **Not verifiable by a unit test:** the real thing. To see it, cut the container's network
 (restart gluetun without restarting GrimTorrenter) and wait ten minutes; the Inbox should show
 "GrimTorrenter can't reach the network" with the restart advice.

@@ -90,6 +90,8 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
      * @param namesNotResolving    CUT_OFF only: every one of them failed at the name lookup, the
      *                             sign of a machine or container with no working network at all
      * @param seeding              FINISHED only: it is seeding now
+     * @param checking             FINISHED only: its files are being checked now (after a
+     *                             restart, or a recheck), so whether it will seed isn't known yet
      * @param seedRatioLimit       FINISHED only: the ratio it will stop at, global default or
      *                             its own; null for none
      * @param seedTimeLimitMinutes FINISHED only: how long it will seed for; null for no limit
@@ -113,6 +115,7 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
             int trackersInUse,
             boolean namesNotResolving,
             boolean seeding,
+            boolean checking,
             Double seedRatioLimit,
             Long seedTimeLimitMinutes,
             long uploadedBytes,
@@ -124,31 +127,31 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
 
         static Item cutOff(long since, int trackersInUse, boolean namesNotResolving) {
             return new Item(Kind.CUT_OFF.name(), Kind.CUT_OFF, Level.PROBLEM, false, since, null, null,
-                    null, 0, 0, false, null, null, trackersInUse, namesNotResolving, false, null, null, 0, null);
+                    null, 0, 0, false, null, null, trackersInUse, namesNotResolving, false, false, null, null, 0, null);
         }
 
         static Item torrentError(String infoHash, String name, String message, boolean missingFiles, long since) {
             return new Item(Kind.TORRENT_ERROR + ":" + infoHash, Kind.TORRENT_ERROR, Level.PROBLEM, false, since,
-                    infoHash, name, null, 0, 0, missingFiles, null, message, 0, false, false, null, null, 0, null);
+                    infoHash, name, null, 0, 0, missingFiles, null, message, 0, false, false, false, null, null, 0, null);
         }
 
         static Item notProgressing(String infoHash, String name, String reason, int unavailablePieces,
                                    int connectedPeers, long since) {
             return new Item(Kind.NOT_PROGRESSING + ":" + infoHash, Kind.NOT_PROGRESSING, Level.PROBLEM, false, since,
                     infoHash, name, reason, unavailablePieces, connectedPeers, false, null, null, 0, false,
-                    false, null, null, 0, null);
+                    false, false, null, null, 0, null);
         }
 
         static Item health(String check, String message) {
             return new Item(Kind.HEALTH + ":" + check, Kind.HEALTH, Level.PROBLEM, false, 0, null, null,
-                    null, 0, 0, false, check, message, 0, false, false, null, null, 0, null);
+                    null, 0, 0, false, check, message, 0, false, false, false, null, null, 0, null);
         }
 
-        static Item finished(String infoHash, String name, long completedAt, boolean seeding, Double seedRatioLimit,
-                             Long seedTimeLimitMinutes, long uploadedBytes, String path) {
+        static Item finished(String infoHash, String name, long completedAt, boolean seeding, boolean checking,
+                             Double seedRatioLimit, Long seedTimeLimitMinutes, long uploadedBytes, String path) {
             return new Item(finishedId(infoHash), Kind.FINISHED, Level.NOTICE, true, completedAt, infoHash, name,
-                    null, 0, 0, false, null, null, 0, false, seeding, seedRatioLimit, seedTimeLimitMinutes,
-                    uploadedBytes, path);
+                    null, 0, 0, false, null, null, 0, false, seeding, checking, seedRatioLimit,
+                    seedTimeLimitMinutes, uploadedBytes, path);
         }
     }
 }

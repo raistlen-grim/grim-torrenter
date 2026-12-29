@@ -259,7 +259,10 @@ public class AttentionService {
         return new Completion(completedAt,
                 ratio.isPresent() ? ratio.getAsDouble() : null,
                 minutes.isPresent() ? minutes.getAsLong() : null,
-                session.lifetimeUploadedBytes(), session.contentPath().toString(), session.addedVia());
+                session.lifetimeUploadedBytes(),
+                // Absolute: the engine may hold it relative to its working directory, which
+                // means nothing to someone looking for the files.
+                session.contentPath().toAbsolutePath().normalize().toString(), session.addedVia());
     }
 
     private HealthView health(long nowMillis) {
@@ -364,12 +367,16 @@ public class AttentionService {
                 continue;
             }
             boolean seeding = torrent.state() == TorrentState.SEEDING;
+            // Checking counts with seeding here: every torrent is checked after a restart, and
+            // one that was seeding with no limit will be again in a moment. Dropping it
+            // meanwhile would also let the pruning pass forget that it had been dismissed.
+            boolean checking = torrent.state() == TorrentState.VERIFYING;
             boolean recent = nowMillis - completion.completedAtEpochMillis() <= NOTICE_RETENTION_MILLIS;
-            if (!recent && !(seeding && completion.unlimited())) {
+            if (!recent && !((seeding || checking) && completion.unlimited())) {
                 continue;
             }
             finished.add(Item.finished(torrent.infoHash(), torrent.name(), completion.completedAtEpochMillis(),
-                    seeding, completion.seedRatioLimit(), completion.seedTimeLimitMinutes(),
+                    seeding, checking, completion.seedRatioLimit(), completion.seedTimeLimitMinutes(),
                     completion.uploadedBytes(), completion.path()));
         }
         finished.sort(Comparator.comparingLong(Item::sinceEpochMillis).reversed());

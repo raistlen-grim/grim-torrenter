@@ -369,4 +369,21 @@ class AttentionServiceTest {
                         "FINISHED:watched"),
                 ids(AttentionService.evaluate(torrents, HEALTHY, null, NOTHING_SEEN, true, NOW)));
     }
+
+    /** Every torrent is checked after a restart. A finished one says so instead of "not
+     * seeding", and an old one that was seeding with no limit is not dropped meanwhile - which
+     * would also let the pruning pass forget its dismissal. */
+    @Test
+    void aFinishedTorrentBeingCheckedSaysSoAndKeepsItsPlace() {
+        List<TorrentFacts> torrents = List.of(
+                completed("old-unlimited", TorrentState.VERIFYING, NOW - 8 * DAY, null, null),
+                completed("old-limited", TorrentState.VERIFYING, NOW - 8 * DAY, 2.0, null),
+                completed("recent", TorrentState.VERIFYING, NOW - 10, 2.0, null));
+
+        List<Item> items = AttentionService.evaluate(torrents, HEALTHY, null, NOTHING_SEEN, NOW);
+
+        assertEquals(List.of("FINISHED:recent", "FINISHED:old-unlimited"), ids(items));
+        assertTrue(items.get(0).checking());
+        assertFalse(items.get(0).seeding());
+    }
 }

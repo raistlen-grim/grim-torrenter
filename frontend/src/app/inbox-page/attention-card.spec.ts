@@ -23,6 +23,7 @@ function item(fields: Partial<AttentionItem>): AttentionItem {
     trackersInUse: 0,
     namesNotResolving: false,
     seeding: false,
+    checking: false,
     seedRatioLimit: null,
     seedTimeLimitMinutes: null,
     uploadedBytes: 0,

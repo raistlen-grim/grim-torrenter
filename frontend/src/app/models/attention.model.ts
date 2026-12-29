@@ -36,6 +36,8 @@ export interface AttentionItem {
   namesNotResolving: boolean;
   /** FINISHED only: it is seeding now. */
   seeding: boolean;
+  /** FINISHED only: its files are being checked now, so whether it will seed isn't known yet. */
+  checking: boolean;
   /** FINISHED only: the ratio it will stop at, its own or the global default; null for none. */
   seedRatioLimit: number | null;
   /** FINISHED only: how long it will seed for; null for no limit. */
