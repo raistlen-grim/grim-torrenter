@@ -158,6 +158,30 @@ tracker never raise an item on their own; they appear as the reason inside one.
     found complete on a recheck) counts as finished; whether a library that finishes dozens
     at once (Sonarr, a watch folder) gets one item each or one grouped item; and whether an
     app that drives this client through the qBittorrent API should suppress them.
+- **"The engine is cut off" in the Inbox** (asked for 2026-12-29; design with the finished-downloads
+  item above). Prompted by the deployed instance losing its network when gluetun restarted
+  (see "Deployed instance: no tracker answering, DNS failing" below): the only sign was a
+  "Worth a look" on the Engine page, which nobody opens unprompted.
+  - **In the Inbox, not a mark on the Engine menu item.** It would be a second notification
+    system beside the Inbox count, with its own rules for when it lights. The Inbox raises
+    outcomes; the Engine page explains causes. (An earlier argument here, that the mark would
+    be lit permanently behind a VPN, was wrong: "no incoming connections" is reported as INFO,
+    not as a warning - checked against the deployed 0.12.0 on 2026-12-29.)
+  - **One engine-level item, not one per torrent and not one per tracker.** A failing tracker
+    stays quiet, as now. This is the different case where nothing can be reached, so no torrent
+    can progress and nothing is being seeded. Today that only shows indirectly, as "not
+    progressing" items after 30 minutes, and never on an install that is only seeding.
+  - **Raise it on evidence, after a delay:** every tracker in use failing, for long enough that
+    a VPN reconnect does not trip it (10 minutes as a starting point), and corroborated by
+    something else, such as DHT having no nodes or no peer connected. The simplest route may be
+    the Trackers health check escalating from WARNING to FAILED under those conditions, since
+    the attention list already raises FAILED checks (`design_docs/0089`, `0110`). How that
+    check picks its level today has not been re-read.
+  - **Say what to do when the cause is known.** When every name lookup fails as well, the
+    sentence can be specific: the container has no working network, and if it shares another
+    container's network it needs restarting. Otherwise one plain sentence ("GrimTorrenter can't
+    reach the network") with a link to the Engine page. It clears by itself when a tracker
+    answers again, so unlike a finished download it needs no dismissal.
 - **Persist a "last incoming connection" time.** Today's `incoming` health check
   (`design_docs/0086`) is counted since start and held in memory, so it can't see "it used to work
   and stopped" and reads "none" after every restart.
@@ -649,3 +673,52 @@ dialling and the retry above make that case workable; still open:
      tracker announce all take it once at startup). Options: watch gluetun's port file, poll its
      control server, or a setting plus a restart. Write a design doc first; it overlaps the
      automatic port mapping item above. Likely post-beta; part 1 decides what the README says.
+
+## Deployed instance: no tracker answering, DNS failing (reported 2026-12-29)
+
+Seen on the Docker deployment behind gluetun (`design_docs/0104`). The Engine page read "The
+engine is running. Something below is worth a look." with the Trackers check at "Worth a look":
+none of the 10 trackers in use answering, latest error `Could not resolve UDP tracker host
+'tracker.opentrackr.org'`.
+
+**Likely cause (2026-12-29):** gluetun had been restarted while GrimTorrenter kept running, so
+the container was left on the old, dead network namespace. Restarting GrimTorrenter fixed it,
+which supports this. Nothing was captured from inside the container beforehand, so it is not
+proven, but it fits the lookup failure and is the known behaviour of
+`network_mode: "service:gluetun"`. The checks below are for confirming it if it happens again;
+the follow-ups under "dead-namespace case" are the ones that now matter.
+
+To record the next time it happens, before restarting anything:
+- Are torrents still transferring, and does DHT still have nodes (Engine page)? If yes, only
+  DNS is broken; if no, the container has no network at all.
+- Was the gluetun container restarted or recreated while GrimTorrenter kept running? With
+  `network_mode: "service:gluetun"` a container keeps the old, dead network namespace until it
+  is restarted too. The README already says to recreate the two together; this would be the
+  same thing happening without anyone running a command (a gluetun auto-update or crash).
+- `docker exec` into the container and resolve a name; note gluetun's own log around that time.
+- Does it clear without a restart, and after how long?
+
+**Compose file fix (asked for 2026-12-29).** Small, and can go ahead of the Inbox work:
+- Make GrimTorrenter restart whenever gluetun does, in the gluetun compose example in the
+  README (`design_docs/0104`) and in the deployed compose file.
+- Options to compare: `depends_on: gluetun: { condition: service_healthy, restart: true }`,
+  which only exists on newer Docker Compose versions and only acts on restarts Compose itself
+  performs; or a `healthcheck` on GrimTorrenter that fails when it has no network, with
+  something to restart an unhealthy container, since Docker alone does not. Check the Docker
+  Compose version on the deployment host first.
+- Verify by restarting gluetun on purpose and watching GrimTorrenter recover unaided, including
+  the case where gluetun crashes or is auto-updated, not only `docker compose restart`.
+- Update the README sentence that today tells the reader to recreate the two together.
+
+Depending on the answer:
+- If it is the dead-namespace case: nothing in the app can repair it, but the Trackers check
+  could say so. When every lookup fails and DHT has no nodes, name it ("this container has no
+  working network - if it shares another container's network, restart it") instead of the
+  general firewall/VPN hint. A compose `healthcheck` plus a restart policy that follows
+  gluetun's health belongs in the README section.
+- If only DNS failed while peers kept working: check how long the JVM caches a failed lookup
+  and whether the tracker retry ever asks again, and whether the Engine page should separate
+  "trackers not answering" from "names not resolving".
+- Either way, decide whether this should reach the Inbox. Today it is an Engine-page check
+  only; the attention list raises a HEALTH item for FAILED checks, and this one is a WARNING
+  (`design_docs/0110`).
