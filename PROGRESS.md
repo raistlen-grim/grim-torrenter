@@ -6,8 +6,21 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**Framework upgrades and shutdown fixes (2026-12-29, released as 0.12.0).**
+No new features; the platform underneath moved.
+- Backend on Quarkus 4 with Jackson 3 ([[0113-quarkus-4-and-jackson-3]]). An existing
+  `settings.json` and `auth.json` load unchanged.
+- Frontend on Angular 22 and TypeScript 6, with vitest 5, jsdom 31 and ng-icons 36
+  ([[0114-angular-22]]). CI and the image's frontend build stage are on Node 24; the backend
+  build stage is back on JDK 25 ([[0105-dependency-updates-and-scanning]]).
+- Tests now run on every pull request and push to `main` ([[0111-tests-on-pull-requests]]).
+- Shutdown no longer races its own background work: the DHT routing-table save cannot land
+  after shutdown, a query cancelled by closing the DHT node fails as an ordinary unanswered
+  query ([[0028-magnet-links-and-dht]], 2026-12-29 addendum), and shutdown waits for a
+  maintenance tick already running ([[0112-shutdown-waits-for-the-maintenance-tick]]).
+
 **The web UI was rebuilt from scratch (2026-12-28, released as 0.11.0).**
-PrimeNG is gone; the UI is Angular 21 on spartan/ui and Tailwind, with its own identity, light
+PrimeNG is gone; the UI is Angular (21 then, 22 since 0.12.0) on spartan/ui and Tailwind, with its own identity, light
 and dark themes, and a layout that works on a phone. Its places are the Inbox (what needs you,
 decided by the server), the Library, a page per torrent, Add, Engine (health, throughput,
 headroom), Activity and Settings. Structure, principles and the stage-by-stage build log are in
