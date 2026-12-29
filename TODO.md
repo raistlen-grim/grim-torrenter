@@ -139,7 +139,7 @@ tracker never raise an item on their own; they appear as the reason inside one.
   build (2026-12-29):** `/engine` opens directly. Worth one look at the deployed 0.13.0 too.
 - **A re-added torrent raised no "Finished" item, and no COMPLETED event was ever recorded**
   (found 2026-12-29 on the deployed 0.13.0; `design_docs/0064` and `0055` addenda). Fixed in
-  code, not yet built, run or released. Check on a running instance: a download that finishes
+  0.13.1; builds and passes its tests. Check on a running instance: a download that finishes
   shows under "Finished" in the Inbox and as "Completed" in Activity, including one that was
   removed and re-added.
 - **Finished downloads in the Inbox: written 2026-12-29, see `design_docs/0115`** (all three

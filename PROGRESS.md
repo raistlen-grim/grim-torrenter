@@ -6,6 +6,17 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**Fixes found on the deployed 0.13.0 (2026-12-29, released as 0.13.1).**
+- A torrent that was removed and re-added, and downloaded again, kept its old completion time
+  and so raised no "Finished" item. A torrent with data still to fetch no longer keeps one;
+  its seed-time limit now counts from the new completion
+  ([[0064-persistent-lifetime-stats]], 2026-12-29 addendum).
+- "Finished downloading" was never recorded in Activity for a real download
+  ([[0055-library-events]], 2026-12-29 addendum).
+- The pieces strip on a torrent's page drew its last row with wider cells when it wrapped,
+  which read as a second bar. Every cell is now the same width.
+- Still to check by hand on a running instance: see `TODO.md`.
+
 **The Inbox also tells you what has finished, and when the engine is cut off (2026-12-29,
 released as 0.13.0).** The attention list's second slice ([[0115-attention-list-second-slice]]).
 - Items are now problems or notices, counted apart beside "Inbox".
