@@ -12,12 +12,15 @@ import com.grimtorrenter.app.HealthService.TrackerSummary;
 import com.grimtorrenter.app.HealthView.Check;
 import com.grimtorrenter.app.HealthView.Group;
 import com.grimtorrenter.app.HealthView.State;
+import com.grimtorrenter.engine.events.EventType;
+import com.grimtorrenter.engine.events.LibraryEvent;
 import com.grimtorrenter.engine.torrent.AddedVia;
 import com.grimtorrenter.engine.torrent.Eta;
 import com.grimtorrenter.engine.torrent.EtaStatus;
 import com.grimtorrenter.engine.torrent.TorrentState;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -400,5 +403,77 @@ class AttentionServiceTest {
         assertTrue(items.get(0).starting());
         assertFalse(items.get(0).checking());
         assertFalse(items.get(0).seeding());
+    }
+
+    // ---- design_docs/0116: added and never arrived ----
+
+    private static LibraryEvent magnetFailed(String infoHash, long at) {
+        return new LibraryEvent(Instant.ofEpochMilli(at), EventType.MAGNET_ADD_FAILED, infoHash, null,
+                "No peer had the details");
+    }
+
+    private static LibraryEvent watchFailed(String filename, long at) {
+        return new LibraryEvent(Instant.ofEpochMilli(at), EventType.WATCH_FOLDER_ADD_FAILED, null, null,
+                "Watch folder: could not add " + filename);
+    }
+
+    @Test
+    void aFailedAddIsADismissibleProblemCarryingWhatHappened() {
+        LibraryEvent event = magnetFailed("aa", NOW - 60_000);
+
+        List<Item> items = AttentionService.evaluate(List.of(), HEALTHY, null, NOTHING_SEEN, false,
+                List.of(event), NOW);
+
+        assertEquals(1, items.size());
+        Item item = items.get(0);
+        assertEquals(AttentionService.failedAddId(event), item.id());
+        assertEquals(AttentionView.Kind.ADD_FAILED, item.kind());
+        assertEquals(Level.PROBLEM, item.level());
+        assertTrue(item.dismissible());
+        assertEquals(NOW - 60_000, item.sinceEpochMillis());
+        assertEquals("aa", item.infoHash());
+        assertEquals("MAGNET", item.reason());
+        assertEquals("No peer had the details", item.message());
+        assertEquals(1, AttentionView.of(items).problemCount());
+    }
+
+    @Test
+    void failedAddsComeAfterTheOtherProblemsNewestFirstAndBeforeNotices() {
+        List<TorrentFacts> torrents = List.of(
+                new TorrentFacts("err", "e", TorrentState.ERROR, "x", false, 0, null, () -> null),
+                completed("done", TorrentState.SEEDING, NOW - 10, null, null));
+        LibraryEvent older = watchFailed("a.torrent", NOW - 900);
+        LibraryEvent newer = magnetFailed("bb", NOW - 100);
+
+        List<Item> items = AttentionService.evaluate(torrents, HEALTHY, null, NOTHING_SEEN, false,
+                List.of(newer, older), NOW);
+
+        assertEquals(List.of("TORRENT_ERROR:err", AttentionService.failedAddId(newer),
+                AttentionService.failedAddId(older), "FINISHED:done"), ids(items));
+        assertEquals("WATCH_FOLDER", items.get(2).reason());
+        assertNull(items.get(2).infoHash());
+    }
+
+    @Test
+    void aFailedAddGoesWhenSeenDismissedExpiredOrTheMagnetArrivedAfterAll() {
+        LibraryEvent seen = watchFailed("seen.torrent", NOW - 5_000);
+        LibraryEvent dismissed = watchFailed("dismissed.torrent", NOW - 400);
+        LibraryEvent expired = watchFailed("expired.torrent", NOW - 8 * DAY);
+        LibraryEvent arrived = magnetFailed("arrived", NOW - 300);
+        LibraryEvent repeatNewer = magnetFailed("twice", NOW - 200);
+        LibraryEvent repeatOlder = magnetFailed("twice", NOW - 250);
+        LibraryEvent kept = watchFailed("kept.torrent", NOW - 100);
+        List<LibraryEvent> events = List.of(kept, repeatNewer, repeatOlder, arrived, dismissed, seen, expired);
+        List<TorrentFacts> torrents = List.of(downloading("arrived", NOW, EtaStatus.ESTIMATE, 0));
+        // Failed adds seen through NOW - 1000; notices not at all - the two are independent.
+        Acknowledged acknowledged = new Acknowledged(0,
+                Map.of(AttentionService.failedAddId(dismissed), NOW - 1), NOW - 1_000);
+
+        assertEquals(List.of(AttentionService.failedAddId(kept), AttentionService.failedAddId(repeatNewer)),
+                ids(AttentionService.evaluate(torrents, HEALTHY, null, acknowledged, false, events, NOW)));
+        // What a dismissal is checked and pruned against still has the dismissed one.
+        assertEquals(List.of(AttentionService.failedAddId(kept), AttentionService.failedAddId(repeatNewer),
+                        AttentionService.failedAddId(dismissed)),
+                ids(AttentionService.failedAdds(events, torrents, acknowledged.failedAddsSeenThrough(), NOW)));
     }
 }

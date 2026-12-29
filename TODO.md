@@ -137,6 +137,11 @@ tracker never raise an item on their own; they appear as the reason inside one.
 - ~~**Opening a page's address directly was a 404 on 0.12.0**~~ (found 2026-12-29 on the
   deployment; `design_docs/0068` addendum). **Fixed for 0.13.0 and confirmed on a local image
   build (2026-12-29):** `/engine` opens directly. Worth one look at the deployed 0.13.0 too.
+- **"Added and never arrived" in the Inbox: written 2026-12-29, `design_docs/0116`.** Builds
+  and passes its tests. Check by hand: a file that is not a torrent, named `x.torrent`, dropped in the
+  watch folder raises an item; a magnet nobody has raises one when it gives up; Dismiss and
+  "Dismiss all" hold in a second browser and after a restart; adding the same magnet again
+  clears its item.
 - **A re-added torrent raised no "Finished" item, and no COMPLETED event was ever recorded**
   (found 2026-12-29 on the deployed 0.13.0; `design_docs/0064` and `0055` addenda). Fixed in
   0.13.1; builds and passes its tests. Check on a running instance: a download that finishes
@@ -230,10 +235,10 @@ tracker never raise an item on their own; they appear as the reason inside one.
 
 Upgraded (`design_docs/0114`). Two things were left as they were:
 
-- `provideHttpClient(withXhr(), ...)` in `frontend/src/app/app.config.ts`. Angular 22's default
-  backend is `fetch`; `ng update` added `withXhr()` to keep the old one. Nothing here needs XHR
-  (no upload progress), so it can go once login, the 401 redirect and a `.torrent` upload have
-  been checked in a browser without it.
+- ~~`provideHttpClient(withXhr(), ...)`~~ **Removed 2026-12-29** (`design_docs/0114`); the app
+  now uses Angular 22's default `fetch` backend. Check in a browser on the built image: login
+  and a wrong password, being sent to the login page when a session expires (401), adding a
+  `.torrent` file, and adding a magnet.
 - `vitest` 5. `@angular/build` 22 accepts it; Dependabot is no longer told to ignore it.
 
 ## UI rebuild: left over (2026-12-28)

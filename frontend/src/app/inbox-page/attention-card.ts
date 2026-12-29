@@ -16,9 +16,13 @@ export interface AttentionCard {
   text: string;
   /** The reason or the server's own message, when there is more to say. */
   detail: string;
+  /** The torrent to open; null when there is none. */
   infoHash: string | null;
   /** Which buttons to offer beside "Open". */
-  action: 'recheck' | 'lookForPeers' | 'engine' | 'none';
+  action: 'recheck' | 'lookForPeers' | 'engine' | 'activity' | 'none';
+  /** Whether the user can dismiss it. True for something that is over, false for a state that
+   * clears itself. The server says which. */
+  dismissible: boolean;
 }
 
 function count(n: number, singular: string, plural: string): string {
@@ -46,6 +50,7 @@ export function attentionCard(item: AttentionItem, nowMillis: number): Attention
     case 'TORRENT_ERROR':
       return {
         id: item.id,
+        dismissible: item.dismissible,
         heading: item.name ?? 'A torrent',
         text: item.missingFiles
           ? `Files are missing from disk${lasting ? `, noticed ${lasting} ago` : ''}.`
@@ -59,6 +64,7 @@ export function attentionCard(item: AttentionItem, nowMillis: number): Attention
     case 'NOT_PROGRESSING':
       return {
         id: item.id,
+        dismissible: item.dismissible,
         heading: item.name ?? 'A torrent',
         text: `Not downloading${lasting ? ` for ${lasting}` : ''}.`,
         detail: notProgressingDetail(item),
@@ -68,6 +74,7 @@ export function attentionCard(item: AttentionItem, nowMillis: number): Attention
     case 'CUT_OFF':
       return {
         id: item.id,
+        dismissible: item.dismissible,
         heading: "GrimTorrenter can't reach the network",
         text: `None of the ${count(item.trackersInUse, 'tracker', 'trackers')} in use has answered${lasting ? ` for ${lasting}` : ''}, and no peer is connected.`,
         detail: item.namesNotResolving
@@ -79,16 +86,35 @@ export function attentionCard(item: AttentionItem, nowMillis: number): Attention
     case 'HEALTH':
       return {
         id: item.id,
+        dismissible: item.dismissible,
         heading: item.check ? healthCheckLabel(item.check) : 'The engine',
         text: item.message ?? 'Something in the engine needs a look.',
         detail: '',
         infoHash: null,
         action: 'engine',
       };
+    case 'ADD_FAILED':
+      return {
+        id: item.id,
+        dismissible: item.dismissible,
+        heading:
+          item.reason === 'WATCH_FOLDER'
+            ? 'A watch folder file could not be added'
+            : 'A magnet link could not be added',
+        text:
+          item.reason === 'WATCH_FOLDER'
+            ? `It was moved to the watch folder’s “failed” folder${lasting ? ` ${lasting} ago` : ''}.`
+            : `GrimTorrenter gave up on it${lasting ? ` ${lasting} ago` : ''}. Nothing was added.`,
+        detail: item.message ?? '',
+        // The info hash is the magnet's: there is no torrent to open.
+        infoHash: null,
+        action: 'activity',
+      };
     case 'FINISHED':
       // A notice, worded by finishedCard(); the Inbox never passes one here.
       return {
         id: item.id,
+        dismissible: item.dismissible,
         heading: item.name ?? 'A torrent',
         text: 'Finished.',
         detail: '',

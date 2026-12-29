@@ -24,6 +24,7 @@ const LABELS: Record<EventType, EventLabel> = {
   BLOCKLIST_UPDATED: { label: 'Blocklist updated', tone: 'routine' },
   BLOCKLIST_FAILED: { label: 'Blocklist update failed', tone: 'problem' },
   STORAGE_UNWRITABLE: { label: 'Storage not writable', tone: 'problem' },
+  WATCH_FOLDER_ADD_FAILED: { label: 'Watch folder file not added', tone: 'problem' },
 };
 
 /** An event type this client doesn't know falls back to its own name, so a server-only

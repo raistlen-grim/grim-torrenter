@@ -39,16 +39,35 @@
               @case ('engine') {
                 <a hlmBtn routerLink="/engine" class="h-11 px-4">Open the Engine page</a>
               }
+              @case ('activity') {
+                <a hlmBtn variant="outline" routerLink="/activity" class="h-11 px-4">See it in Activity</a>
+              }
             }
             @if (card.infoHash; as infoHash) {
               <a hlmBtn variant="outline" [routerLink]="['/torrents', infoHash]" class="h-11 px-4">
                 Open the torrent
               </a>
             }
+            @if (card.dismissible) {
+              <button
+                hlmBtn
+                variant="ghost"
+                class="h-11 px-4"
+                [attr.aria-label]="'Dismiss: ' + card.heading"
+                (click)="dismissProblem(card.id)"
+              >
+                Dismiss
+              </button>
+            }
           </div>
         </li>
       }
     </ul>
+    @if (failedAddCount() > 1) {
+      <button hlmBtn variant="outline" class="h-11 self-start px-4" (click)="dismissFailedAdds()">
+        Dismiss all {{ failedAddCount() }} that could not be added
+      </button>
+    }
   }
 
   @if (finished().length > 0) {

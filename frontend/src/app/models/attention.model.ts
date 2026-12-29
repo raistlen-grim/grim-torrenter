@@ -1,6 +1,14 @@
 /** Matches the backend's AttentionView: what needs the user, decided by the server. An item is
  * a kind and fields; this client chooses the words. See design_docs/0110 and 0115. */
-export type AttentionKind = 'CUT_OFF' | 'TORRENT_ERROR' | 'HEALTH' | 'NOT_PROGRESSING' | 'FINISHED';
+export type AttentionKind =
+  | 'CUT_OFF'
+  | 'TORRENT_ERROR'
+  | 'HEALTH'
+  | 'NOT_PROGRESSING'
+  // Something added that never became a torrent (design_docs/0116). reason is MAGNET or
+  // WATCH_FOLDER, message is what happened; infoHash is a magnet's, with no torrent to open.
+  | 'ADD_FAILED'
+  | 'FINISHED';
 
 /** What an item is: something wrong, or something the user was waiting for. Not whether they
  * will act on it - a notice can prompt action too. FINISHED is the only notice. */

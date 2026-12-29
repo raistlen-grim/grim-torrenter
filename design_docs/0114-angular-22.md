@@ -19,6 +19,9 @@ removed API. Two migrations did make edits, handled differently:
   default HTTP backend, and the migration pins the old XHR one. Nothing here needs XHR, but the
   backend sits under login, the 401 redirect and file upload, none of which the unit tests
   exercise against a real backend. Swapping it is a separate, browser-checked step (TODO.md).
+  **Removed on 2026-12-29:** nothing in the app asks for upload progress or reads XHR events,
+  and the status checks it relies on (0 for no connection, 401, 403, 404) are the same under
+  `fetch`. Still to check in a browser: login, the 401 redirect, a `.torrent` upload.
 - **Two template diagnostics suppressed. Reverted.** The migration switched off
   `nullishCoalescingNotNullable` and `optionalChainNotNullable` in `tsconfig.app.json` so the
   upgrade adds no warnings. They flag `??` and `?.` on values that can't be null, which is dead

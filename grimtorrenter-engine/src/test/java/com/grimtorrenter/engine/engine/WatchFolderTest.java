@@ -145,7 +145,7 @@ class WatchFolderTest {
 
         assertFalse(Files.exists(watchDir.resolve("garbage.torrent")));
         assertTrue(Files.exists(watchDir.resolve("failed").resolve("garbage.torrent")));
-        List<LibraryEvent> errors = eventStore.all().stream().filter(e -> e.type() == EventType.ERROR).toList();
+        List<LibraryEvent> errors = eventStore.all().stream().filter(e -> e.type() == EventType.WATCH_FOLDER_ADD_FAILED).toList();
         assertEquals(1, errors.size());
         assertTrue(errors.get(0).message().contains("garbage.torrent"));
     }
@@ -234,7 +234,7 @@ class WatchFolderTest {
 
         assertFalse(Files.exists(watchDir.resolve("drop-me.magnet")));
         assertTrue(Files.exists(watchDir.resolve("added").resolve("drop-me.magnet")));
-        assertTrue(eventStore.all().stream().noneMatch(e -> e.type() == EventType.ERROR));
+        assertTrue(eventStore.all().stream().noneMatch(e -> e.type() == EventType.WATCH_FOLDER_ADD_FAILED));
     }
 
     @Test
@@ -251,7 +251,7 @@ class WatchFolderTest {
 
         assertFalse(Files.exists(watchDir.resolve("no-tracker.magnet")));
         assertTrue(Files.exists(watchDir.resolve("failed").resolve("no-tracker.magnet")));
-        List<LibraryEvent> errors = eventStore.all().stream().filter(e -> e.type() == EventType.ERROR).toList();
+        List<LibraryEvent> errors = eventStore.all().stream().filter(e -> e.type() == EventType.WATCH_FOLDER_ADD_FAILED).toList();
         assertEquals(1, errors.size());
         assertTrue(errors.get(0).message().contains("no-tracker.magnet"));
     }
@@ -269,7 +269,7 @@ class WatchFolderTest {
 
         assertFalse(Files.exists(watchDir.resolve("garbage.magnet")));
         assertTrue(Files.exists(watchDir.resolve("failed").resolve("garbage.magnet")));
-        List<LibraryEvent> errors = eventStore.all().stream().filter(e -> e.type() == EventType.ERROR).toList();
+        List<LibraryEvent> errors = eventStore.all().stream().filter(e -> e.type() == EventType.WATCH_FOLDER_ADD_FAILED).toList();
         assertEquals(1, errors.size());
         assertTrue(errors.get(0).message().contains("garbage.magnet"));
     }

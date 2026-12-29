@@ -91,6 +91,19 @@ export class InboxPage {
     }
   }
 
+  /** How many items are things that could not be added, for "Dismiss all N". */
+  readonly failedAddCount = computed(
+    () => (this.events.attention() ?? []).filter((item) => item.kind === 'ADD_FAILED').length,
+  );
+
+  dismissProblem(id: string): void {
+    this.apply(this.attention.dismiss(id), 'Could not dismiss it');
+  }
+
+  dismissFailedAdds(): void {
+    this.apply(this.attention.dismissFailedAdds(), 'Could not dismiss them');
+  }
+
   dismiss(card: FinishedCard): void {
     this.apply(this.attention.dismiss(card.id), 'Could not dismiss it', card.heading);
   }

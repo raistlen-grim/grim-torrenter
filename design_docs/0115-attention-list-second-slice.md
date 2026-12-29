@@ -165,7 +165,8 @@ unreported; it is a constant, like the 30 minutes in 0110.
 
 ## Not in this slice
 
-- **"Added and never arrived"** (a magnet that gave up, a watch-folder file that failed). It
+- **"Added and never arrived"** - *now built: [[0116-added-and-never-arrived]].*
+  (A magnet that gave up, a watch-folder file that failed.) It
   fits this mechanism exactly - an event-backed, dismissible item - and is the natural next
   kind. Left out only to keep this slice small; see question 5.
 - **"No incoming connections" with an "expected here" acknowledgement.** A different kind of

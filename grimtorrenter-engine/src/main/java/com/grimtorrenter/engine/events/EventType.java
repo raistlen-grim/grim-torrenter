@@ -57,5 +57,10 @@ public enum EventType {
     /** A directory the app needs (downloads, config, watch) can't be written to - engine-wide,
      * the path and the fix in the message. Recorded by the app layer's health checks, once per
      * occurrence. See design_docs/0086. */
-    STORAGE_UNWRITABLE
+    STORAGE_UNWRITABLE,
+    /** A file dropped in the watch folder could not be added and was moved to its "failed"
+     * subfolder - engine-wide (no torrent exists), the file name and the reason in the message.
+     * Until design_docs/0116 this was an ERROR with no info hash, which nothing could tell from
+     * any other error without reading the message. */
+    WATCH_FOLDER_ADD_FAILED
 }

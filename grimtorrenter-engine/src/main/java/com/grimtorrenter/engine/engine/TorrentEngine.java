@@ -963,7 +963,7 @@ public final class TorrentEngine {
             added = true;
         } catch (IOException | RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "Watch folder could not add " + filename, e);
-            eventStore.record(new LibraryEvent(Instant.now(), EventType.ERROR, null, null,
+            eventStore.record(new LibraryEvent(Instant.now(), EventType.WATCH_FOLDER_ADD_FAILED, null, null,
                     "Watch folder: could not add " + filename + " (" + e.getMessage() + ")"));
             added = false;
         }

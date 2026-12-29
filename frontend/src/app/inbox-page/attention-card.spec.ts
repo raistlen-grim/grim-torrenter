@@ -118,4 +118,29 @@ describe('attentionCard', () => {
     const noNetwork = attentionCard({ ...cutOff, namesNotResolving: true }, NOW);
     expect(noNetwork.detail).toContain('restart it');
   });
+
+  it('words something that was added and never arrived, and lets it be dismissed', () => {
+    const magnet = attentionCard(
+      item({ kind: 'ADD_FAILED', dismissible: true, reason: 'MAGNET', infoHash: 'aa', message: 'No peer had the details', sinceEpochMillis: NOW - 2 * 3_600_000 }),
+      NOW,
+    );
+    expect(magnet.heading).toBe('A magnet link could not be added');
+    expect(magnet.text).toBe('GrimTorrenter gave up on it 2 hours ago. Nothing was added.');
+    expect(magnet.detail).toBe('No peer had the details');
+    expect(magnet.dismissible).toBe(true);
+    // The info hash is the magnet's; there is no torrent page to open.
+    expect(magnet.infoHash).toBeNull();
+    expect(magnet.action).toBe('activity');
+
+    const file = attentionCard(
+      item({ kind: 'ADD_FAILED', dismissible: true, reason: 'WATCH_FOLDER', message: 'Watch folder: could not add a.torrent', sinceEpochMillis: 0 }),
+      NOW,
+    );
+    expect(file.heading).toBe('A watch folder file could not be added');
+    expect(file.text).toBe('It was moved to the watch folder’s “failed” folder.');
+  });
+
+  it('does not offer to dismiss a state that clears itself', () => {
+    expect(attentionCard(item({ kind: 'TORRENT_ERROR', infoHash: 'aa' }), NOW).dismissible).toBe(false);
+  });
 });

@@ -34,24 +34,49 @@ public class AttentionAcknowledgements {
     private static final long PRUNE_GRACE_MILLIS = 60_000;
 
     /**
-     * @param noticesSeenThroughMillis notices about anything that happened at or before this
-     *                                 are not raised
-     * @param dismissed                item id to when it was dismissed
+     * @param noticesSeenThroughMillis    notices about anything that happened at or before this
+     *                                    are not raised
+     * @param dismissed                   item id to when it was dismissed
+     * @param failedAddsSeenThroughMillis likewise for failed adds (design_docs/0116). Null in a
+     *                                    file written before they existed: see
+     *                                    failedAddsSeenThrough()
      */
-    public record Acknowledged(long noticesSeenThroughMillis, Map<String, Long> dismissed) {
+    public record Acknowledged(long noticesSeenThroughMillis, Map<String, Long> dismissed,
+                               Long failedAddsSeenThroughMillis) {
 
         public Acknowledged {
             dismissed = dismissed == null ? Map.of() : Map.copyOf(dismissed);
         }
 
+        /** Both kinds seen through the same moment. */
+        public Acknowledged(long seenThroughMillis, Map<String, Long> dismissed) {
+            this(seenThroughMillis, dismissed, seenThroughMillis);
+        }
+
         static Acknowledged startingAt(long nowMillis) {
-            return new Acknowledged(nowMillis, Map.of());
+            return new Acknowledged(nowMillis, Map.of(), nowMillis);
+        }
+
+        /** For a file from before failed adds were raised, the notices' own time: nothing older
+         * than the file itself, so an upgrade doesn't list old failures from the event log. */
+        long failedAddsSeenThrough() {
+            return failedAddsSeenThroughMillis != null ? failedAddsSeenThroughMillis : noticesSeenThroughMillis;
         }
 
         Acknowledged withDismissed(String id, long nowMillis) {
             Map<String, Long> next = new HashMap<>(dismissed);
             next.put(id, nowMillis);
-            return new Acknowledged(noticesSeenThroughMillis, next);
+            return new Acknowledged(noticesSeenThroughMillis, next, failedAddsSeenThroughMillis);
+        }
+
+        /** Every item of one kind, as one timestamp. The single dismissals it now covers (ids
+         * are "KIND:...") go with it; the other kind is untouched. */
+        Acknowledged withAllSeen(AttentionView.Kind kind, long nowMillis) {
+            Map<String, Long> next = new HashMap<>(dismissed);
+            next.keySet().removeIf(id -> id.startsWith(kind + ":"));
+            return kind == AttentionView.Kind.ADD_FAILED
+                    ? new Acknowledged(noticesSeenThroughMillis, next, nowMillis)
+                    : new Acknowledged(nowMillis, next, failedAddsSeenThrough());
         }
 
         /** Null when nothing would be dropped, so the caller can skip the write. */
@@ -59,7 +84,8 @@ public class AttentionAcknowledgements {
             Map<String, Long> next = new HashMap<>(dismissed);
             next.entrySet().removeIf(entry -> !stillRaisable.contains(entry.getKey())
                     && nowMillis - entry.getValue() >= PRUNE_GRACE_MILLIS);
-            return next.size() == dismissed.size() ? null : new Acknowledged(noticesSeenThroughMillis, next);
+            return next.size() == dismissed.size() ? null
+                    : new Acknowledged(noticesSeenThroughMillis, next, failedAddsSeenThroughMillis);
         }
     }
 
@@ -116,7 +142,12 @@ public class AttentionAcknowledgements {
     /** One timestamp, however many notices there are. Every single dismissal it now covers is
      * dropped with it. */
     public synchronized void dismissAllNotices(long nowMillis) {
-        store(Acknowledged.startingAt(nowMillis));
+        store(current.withAllSeen(AttentionView.Kind.FINISHED, nowMillis));
+    }
+
+    /** The same for failed adds. */
+    public synchronized void dismissAllFailedAdds(long nowMillis) {
+        store(current.withAllSeen(AttentionView.Kind.ADD_FAILED, nowMillis));
     }
 
     /** Drops dismissals whose item would no longer be raised. Called from a scheduled pass, so

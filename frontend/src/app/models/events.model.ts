@@ -29,7 +29,9 @@ export type EventType =
   | 'BLOCKLIST_UPDATED'
   | 'BLOCKLIST_FAILED'
   // Engine-wide; the path and the fix are in the message. design_docs/0086.
-  | 'STORAGE_UNWRITABLE';
+  | 'STORAGE_UNWRITABLE'
+  // Engine-wide; the file name and the reason are in the message. design_docs/0116.
+  | 'WATCH_FOLDER_ADD_FAILED';
 
 /** Matches the backend's LibraryEvent record - a curated library-management feed (torrent
  * added/completed/errored/removed, an auto-pause from a reached seeding limit, the app

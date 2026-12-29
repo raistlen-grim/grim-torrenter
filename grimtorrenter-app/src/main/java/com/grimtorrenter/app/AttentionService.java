@@ -6,6 +6,9 @@ import com.grimtorrenter.app.HealthView.Check;
 import com.grimtorrenter.app.HealthView.Group;
 import com.grimtorrenter.app.HealthView.State;
 import com.grimtorrenter.engine.engine.TorrentEngine;
+import com.grimtorrenter.engine.events.EventType;
+import com.grimtorrenter.engine.events.LibraryEvent;
+import com.grimtorrenter.engine.metainfo.InfoHash;
 import com.grimtorrenter.engine.settings.Settings;
 import com.grimtorrenter.engine.settings.SettingsStore;
 import com.grimtorrenter.engine.torrent.AddedVia;
@@ -80,6 +83,9 @@ public class AttentionService {
 
     @Inject
     AttentionAcknowledgements acknowledgements;
+
+    @Inject
+    JsonLinesEventStore eventStore;
 
     /** What the last observation saw of one torrent. */
     record Observed(TorrentState state, int completedPieces, long stateSinceMillis, long progressSinceMillis) {
@@ -198,7 +204,7 @@ public class AttentionService {
             return;
         }
         Set<String> stillRaisable = new HashSet<>();
-        for (Item item : finished(facts(), acknowledged.noticesSeenThroughMillis(), skipOtherApps(), nowMillis)) {
+        for (Item item : dismissible(facts(), acknowledged, nowMillis)) {
             stillRaisable.add(item.id());
         }
         acknowledgements.retainDismissed(stillRaisable, nowMillis);
@@ -207,20 +213,54 @@ public class AttentionService {
     public AttentionView report() {
         long nowMillis = System.currentTimeMillis();
         return AttentionView.of(evaluate(facts(), health(nowMillis), cutOff, acknowledgements.current(),
-                skipOtherApps(), nowMillis));
+                skipOtherApps(), failedAddEvents(), nowMillis));
     }
 
-    /** Empty when id is not a notice that could be showing now - nothing is stored for an id
-     * that names no real item. Dismissing one already dismissed is accepted. */
+    /** Empty when id is not a dismissible item that could be showing now - nothing is stored for
+     * an id that names no real item. Dismissing one already dismissed is accepted. */
     public Optional<AttentionView> dismiss(String id) {
         long nowMillis = System.currentTimeMillis();
-        boolean raisable = finished(facts(), acknowledgements.current().noticesSeenThroughMillis(),
-                skipOtherApps(), nowMillis).stream().anyMatch(item -> item.id().equals(id));
+        boolean raisable = dismissible(facts(), acknowledgements.current(), nowMillis)
+                .stream().anyMatch(item -> item.id().equals(id));
         if (!raisable) {
             return Optional.empty();
         }
         acknowledgements.dismiss(id, nowMillis);
         return Optional.of(report());
+    }
+
+    /** Every item a dismissal can name: what would be showing if nothing had been dismissed one
+     * by one. Stored dismissals are checked and pruned against this. */
+    private List<Item> dismissible(List<TorrentFacts> torrents, Acknowledged acknowledged, long nowMillis) {
+        List<Item> items = new ArrayList<>(
+                finished(torrents, acknowledged.noticesSeenThroughMillis(), skipOtherApps(), nowMillis));
+        items.addAll(failedAdds(failedAddEvents(), torrents, acknowledged.failedAddsSeenThrough(), nowMillis));
+        return items;
+    }
+
+    /** The failed adds the event store remembers, less any magnet that is being fetched again:
+     * that one has not failed yet. In memory on both sides - no I/O. */
+    private List<LibraryEvent> failedAddEvents() {
+        List<LibraryEvent> events = new ArrayList<>();
+        for (LibraryEvent event : eventStore.failedAdds()) {
+            if (event.infoHash() == null || !isPendingMagnet(event.infoHash())) {
+                events.add(event);
+            }
+        }
+        return events;
+    }
+
+    private boolean isPendingMagnet(String infoHash) {
+        try {
+            return torrentEngine.getPendingMagnet(new InfoHash(infoHash)).isPresent();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    public AttentionView dismissFailedAdds() {
+        acknowledgements.dismissAllFailedAdds(System.currentTimeMillis());
+        return report();
     }
 
     public AttentionView dismissNotices() {
@@ -297,6 +337,14 @@ public class AttentionService {
      * that is in error or stuck is still raised. */
     static List<Item> evaluate(List<TorrentFacts> torrents, HealthView health, CutOff cutOff,
                                Acknowledged acknowledged, boolean skipOtherApps, long nowMillis) {
+        return evaluate(torrents, health, cutOff, acknowledged, skipOtherApps, List.of(), nowMillis);
+    }
+
+    /** As above. failedAddEvents are the recent failed adds, newest first (design_docs/0116);
+     * they are raised after the other problems, being the only ones that are over. */
+    static List<Item> evaluate(List<TorrentFacts> torrents, HealthView health, CutOff cutOff,
+                               Acknowledged acknowledged, boolean skipOtherApps,
+                               List<LibraryEvent> failedAddEvents, long nowMillis) {
         List<Item> errors = new ArrayList<>();
         List<Item> notProgressing = new ArrayList<>();
         for (TorrentFacts torrent : torrents) {
@@ -330,6 +378,11 @@ public class AttentionService {
             }
         }
         items.addAll(notProgressing);
+        for (Item failed : failedAdds(failedAddEvents, torrents, acknowledged.failedAddsSeenThrough(), nowMillis)) {
+            if (!acknowledged.dismissed().containsKey(failed.id())) {
+                items.add(failed);
+            }
+        }
         for (Item notice : finished(torrents, acknowledged.noticesSeenThroughMillis(), skipOtherApps, nowMillis)) {
             if (!acknowledged.dismissed().containsKey(notice.id())) {
                 items.add(notice);
@@ -383,6 +436,48 @@ public class AttentionService {
         }
         finished.sort(Comparator.comparingLong(Item::sinceEpochMillis).reversed());
         return finished;
+    }
+
+    /**
+     * Every failed add that could be showing, newest first, whether or not it has been dismissed
+     * one by one (design_docs/0116).
+     *
+     * <p>One counts if it happened after seenThroughMillis and within NOTICE_RETENTION_DAYS. A
+     * magnet whose torrent is in the library now did arrive in the end - added again, or by
+     * another route - and is left out; of several failures of the same magnet only the newest
+     * is kept. The list is bounded by what the event store remembers.
+     */
+    static List<Item> failedAdds(List<LibraryEvent> events, List<TorrentFacts> torrents, long seenThroughMillis,
+                                 long nowMillis) {
+        Set<String> inLibrary = new HashSet<>();
+        for (TorrentFacts torrent : torrents) {
+            inLibrary.add(torrent.infoHash());
+        }
+        Set<String> magnetsSeen = new HashSet<>();
+        List<Item> failed = new ArrayList<>();
+        for (LibraryEvent event : events) {
+            long at = event.timestamp().toEpochMilli();
+            if (at <= seenThroughMillis || nowMillis - at > NOTICE_RETENTION_MILLIS) {
+                continue;
+            }
+            boolean magnet = event.type() == EventType.MAGNET_ADD_FAILED;
+            if (magnet && event.infoHash() != null
+                    && (inLibrary.contains(event.infoHash()) || !magnetsSeen.add(event.infoHash()))) {
+                continue;
+            }
+            failed.add(Item.addFailed(failedAddId(event), at, event.infoHash(),
+                    magnet ? "MAGNET" : "WATCH_FOLDER", event.message()));
+        }
+        failed.sort(Comparator.comparingLong(Item::sinceEpochMillis).reversed());
+        return failed;
+    }
+
+    /** Stable for one event: when it happened, and a short digest of what it was, so two
+     * failures in the same millisecond still differ. */
+    static String failedAddId(LibraryEvent event) {
+        int digest = (event.type() + "|" + event.infoHash() + "|" + event.message()).hashCode();
+        return AttentionView.Kind.ADD_FAILED + ":" + event.timestamp().toEpochMilli() + ":"
+                + Integer.toHexString(digest);
     }
 
     /** A torrent with an estimate is moving, however slowly: a large piece on a slow swarm can

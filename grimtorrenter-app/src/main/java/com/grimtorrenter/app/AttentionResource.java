@@ -23,7 +23,7 @@ public class AttentionResource {
         return attentionService.report();
     }
 
-    /** Dismisses one notice for every client, for good. Returns the list as it now is, so the
+    /** Dismisses one dismissible item - a finished notice or a failed add - for every client, for good. Returns the list as it now is, so the
      * caller needn't wait for the next push. 404 for an id that is not a notice that could be
      * showing - which also means nothing a client sends here is stored unless it names a real
      * item. Repeating it is harmless. */
@@ -33,6 +33,14 @@ public class AttentionResource {
     public AttentionView dismiss(@PathParam("id") String id) {
         return attentionService.dismiss(id)
                 .orElseThrow(() -> new NotFoundException("No notice to dismiss: " + id));
+    }
+
+    /** Dismisses every failed add there is now (design_docs/0116). */
+    @POST
+    @Path("/dismiss-failed-adds")
+    @Produces(MediaType.APPLICATION_JSON)
+    public AttentionView dismissFailedAdds() {
+        return attentionService.dismissFailedAdds();
     }
 
     /** Dismisses every notice there is now. */

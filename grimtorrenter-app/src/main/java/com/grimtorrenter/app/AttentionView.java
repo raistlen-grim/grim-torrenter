@@ -9,7 +9,8 @@ import java.util.List;
  * client chooses the words. See design_docs/0110, and 0115 for levels, the counts, CUT_OFF and
  * FINISHED.
  *
- * @param items               problems first, in the order of Kind; then notices, newest first
+ * @param items               problems first, in the order of Kind (failed adds newest first);
+ *                            then notices, newest first
  * @param problemCount        how many items are problems
  * @param noticeCount         how many notices there are, including any not sent
  * @param noticeRetentionDays how long a notice stays before it is dropped unasked, so a client
@@ -69,8 +70,12 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
         /** A torrent that has been downloading for a long time without one more verified piece.
          * reason is its ETA status - NO_PEERS, UNAVAILABLE, CHOKED or STALLED. */
         NOT_PROGRESSING,
-        /** A torrent that has every piece it wants. The only notice, and the only dismissible
-         * kind. seeding, the two limits, uploadedBytes and path say what it is doing now and
+        /** Something that was added and never became a torrent: a magnet link that gave up, or a
+         * watch-folder file that could not be added. An event, not a state, so it stays until
+         * dismissed or it expires. reason is MAGNET or WATCH_FOLDER, message is the event's own,
+         * infoHash is the magnet's (there is no torrent to open). See design_docs/0116. */
+        ADD_FAILED,
+        /** A torrent that has every piece it wants. The only notice. seeding, the two limits, uploadedBytes and path say what it is doing now and
          * where the files are, so that nobody leaves a torrent seeding without knowing
          * (design_docs/0115). */
         FINISHED
@@ -148,6 +153,11 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
         static Item health(String check, String message) {
             return new Item(Kind.HEALTH + ":" + check, Kind.HEALTH, Level.PROBLEM, false, 0, null, null,
                     null, 0, 0, false, check, message, 0, false, false, false, false, null, null, 0, null);
+        }
+
+        static Item addFailed(String id, long failedAt, String infoHash, String reason, String message) {
+            return new Item(id, Kind.ADD_FAILED, Level.PROBLEM, true, failedAt, infoHash, null,
+                    reason, 0, 0, false, null, message, 0, false, false, false, false, null, null, 0, null);
         }
 
         static Item finished(String infoHash, String name, long completedAt, boolean seeding, boolean checking,

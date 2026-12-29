@@ -14,6 +14,10 @@ export class AttentionService {
     return this.http.post<Attention>(`/api/attention/${encodeURIComponent(id)}/dismiss`, null);
   }
 
+  dismissFailedAdds(): Observable<Attention> {
+    return this.http.post<Attention>('/api/attention/dismiss-failed-adds', null);
+  }
+
   dismissNotices(): Observable<Attention> {
     return this.http.post<Attention>('/api/attention/dismiss-notices', null);
   }

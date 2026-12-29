@@ -143,4 +143,26 @@ class JsonLinesEventStoreTest {
 
         assertTrue(Files.isDirectory(nested.resolve("events")));
     }
+
+    /** design_docs/0116: the attention list reads these from memory every couple of seconds, so
+     * they are kept as they are recorded, bounded, and found again in the log after a restart. */
+    @Test
+    void failedAddsAreRememberedNewestFirstBoundedAndAcrossARestart(@TempDir Path tempDir) {
+        JsonLinesEventStore store = createStore(tempDir, 30);
+        Instant start = Instant.now().minusSeconds(600);
+        int total = JsonLinesEventStore.MAX_FAILED_ADDS + 3;
+        for (int i = 0; i < total; i++) {
+            store.record(new LibraryEvent(start.plusSeconds(i), EventType.ADDED, "aa", "ignored", null));
+            store.record(new LibraryEvent(start.plusSeconds(i),
+                    i % 2 == 0 ? EventType.MAGNET_ADD_FAILED : EventType.WATCH_FOLDER_ADD_FAILED,
+                    null, null, "failure " + i));
+        }
+
+        List<LibraryEvent> remembered = store.failedAdds();
+
+        assertEquals(JsonLinesEventStore.MAX_FAILED_ADDS, remembered.size());
+        assertEquals("failure " + (total - 1), remembered.get(0).message());
+        assertEquals("failure 3", remembered.get(remembered.size() - 1).message());
+        assertEquals(remembered, createStore(tempDir, 30).failedAdds());
+    }
 }

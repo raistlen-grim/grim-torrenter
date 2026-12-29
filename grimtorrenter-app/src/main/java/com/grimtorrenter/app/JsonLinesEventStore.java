@@ -3,6 +3,7 @@ package com.grimtorrenter.app;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.grimtorrenter.engine.events.EventStore;
+import com.grimtorrenter.engine.events.EventType;
 import com.grimtorrenter.engine.events.LibraryEvent;
 import com.grimtorrenter.engine.settings.SettingsStore;
 import io.quarkus.logging.Log;
@@ -58,6 +59,14 @@ public class JsonLinesEventStore implements EventStore {
 
     private Path eventsDirectory;
 
+    /** How many failed adds are remembered for the attention list (design_docs/0116). */
+    static final int MAX_FAILED_ADDS = 20;
+
+    /** The newest failed adds, newest first - an immutable list, replaced whole. Kept in memory
+     * because the attention list is worked out every couple of seconds and must not read the
+     * log each time. Seeded from the log at startup, so it survives a restart. */
+    private volatile List<LibraryEvent> failedAdds = List.of();
+
     /** Package-private (not private) so a test can call it directly after setting the above
      * fields itself, without going through CDI - matching JsonSettingsStore's own init(). */
     @PostConstruct
@@ -69,6 +78,17 @@ public class JsonLinesEventStore implements EventStore {
             throw new UncheckedIOException("Could not create events directory " + eventsDirectory, e);
         }
         prune();
+        failedAdds = readAll(JsonLinesEventStore::isFailedAdd).stream().limit(MAX_FAILED_ADDS).toList();
+    }
+
+    /** Something the user (or the watch folder) added that never became a torrent. */
+    static boolean isFailedAdd(LibraryEvent event) {
+        return event.type() == EventType.MAGNET_ADD_FAILED || event.type() == EventType.WATCH_FOLDER_ADD_FAILED;
+    }
+
+    /** The newest MAX_FAILED_ADDS failed adds still in the log, newest first. No I/O. */
+    public List<LibraryEvent> failedAdds() {
+        return failedAdds;
     }
 
     /** Appends to today's file, then broadcasts immediately through the same
@@ -91,6 +111,14 @@ public class JsonLinesEventStore implements EventStore {
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException | RuntimeException e) {
             Log.errorf(e, "Could not record %s event in %s - it is not in the event log", event.type(), file);
+        }
+        if (isFailedAdd(event)) {
+            // Under this method's own lock, so two failures can't lose one another. Remembered
+            // even if the write above failed: it happened, and the list is what tells the user.
+            List<LibraryEvent> next = new ArrayList<>(MAX_FAILED_ADDS);
+            next.add(event);
+            failedAdds.stream().limit(MAX_FAILED_ADDS - 1).forEach(next::add);
+            failedAdds = List.copyOf(next);
         }
         broadcast(event);
     }
