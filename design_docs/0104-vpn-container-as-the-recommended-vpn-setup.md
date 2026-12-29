@@ -66,6 +66,18 @@ it is - most users have no VPN, and a second Compose file would duplicate the RE
 - **Restart coupling.** GrimTorrenter lives in gluetun's network namespace. If gluetun is
   recreated on its own, GrimTorrenter is left without a network until it's restarted; the README
   says to recreate the two together. `depends_on: service_healthy` covers first start only.
+  **Revised 2026-12-29:** this happened on a real deployment (an automatic update replaced
+  gluetun; every tracker then failed on name lookup until GrimTorrenter was restarted). The
+  README example now sets `restart: true` on that `depends_on` (Docker Compose 2.17+), which
+  restarts GrimTorrenter when Compose itself restarts or recreates gluetun. It is a partial
+  fix by design: Compose does not act on a crash, a Docker daemon restart, or an updater that
+  replaces the container through the Docker API. Two fuller options were considered and left
+  for later: a watchdog container that restarts an unhealthy GrimTorrenter (it needs the Docker
+  socket, which is control of the host's Docker), and the app exiting when it finds itself
+  without a network so the restart policy brings it back (a new behaviour needing its own
+  design doc and careful limits). What the app can do meanwhile is say so clearly; see the
+  "engine is cut off" attention item in `TODO.md`. Not yet tested against the updater that
+  caused the outage.
 - **Leak on VPN drop.** gluetun's firewall blocks traffic while the tunnel is down, so the app's
   traffic can't fall back to the real address - better than host networking, where that depends
   on the host client's kill switch being on.

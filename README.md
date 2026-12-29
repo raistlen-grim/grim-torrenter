@@ -167,6 +167,8 @@ services:
     depends_on:
       gluetun:
         condition: service_healthy
+        # Restart GrimTorrenter whenever Compose restarts gluetun. Needs Docker Compose 2.17+.
+        restart: true
     environment:
       PUID: "1000"
       PGID: "1000"
@@ -186,8 +188,14 @@ services:
   incoming connections anyway; see [Known limitations](#known-limitations).
 - **Turn off any VPN client on the machine itself**, or gluetun's connection runs inside it and
   may be blocked by it.
-- **If gluetun restarts on its own** (an update, say), GrimTorrenter loses its network until it
-  is restarted too. Recreate the two together: `docker compose up -d`.
+- **GrimTorrenter has to restart whenever gluetun does.** It uses gluetun's network, and a
+  restarted gluetun has a new one; GrimTorrenter is left on the old, dead one, and every tracker
+  fails with "Could not resolve ... host". `restart: true` above handles restarts made through
+  Compose (`docker compose restart gluetun`, or `docker compose up -d` after pulling a new
+  image). It does not act when something else restarts gluetun: a crash, a reboot of the
+  Docker service, or an updater that replaces the container itself. If the Engine page's
+  *Trackers* row says none are answering after one of those, recreate the two together:
+  `docker compose up -d --force-recreate`.
 
 To check it's working, both of these should print the VPN's address, not yours:
 

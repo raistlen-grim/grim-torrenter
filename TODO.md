@@ -698,17 +698,20 @@ To record the next time it happens, before restarting anything:
 - `docker exec` into the container and resolve a name; note gluetun's own log around that time.
 - Does it clear without a restart, and after how long?
 
-**Compose file fix (asked for 2026-12-29).** Small, and can go ahead of the Inbox work:
-- Make GrimTorrenter restart whenever gluetun does, in the gluetun compose example in the
-  README (`design_docs/0104`) and in the deployed compose file.
-- Options to compare: `depends_on: gluetun: { condition: service_healthy, restart: true }`,
-  which only exists on newer Docker Compose versions and only acts on restarts Compose itself
-  performs; or a `healthcheck` on GrimTorrenter that fails when it has no network, with
-  something to restart an unhealthy container, since Docker alone does not. Check the Docker
-  Compose version on the deployment host first.
-- Verify by restarting gluetun on purpose and watching GrimTorrenter recover unaided, including
-  the case where gluetun crashes or is auto-updated, not only `docker compose restart`.
-- Update the README sentence that today tells the reader to recreate the two together.
+**Compose file fix (2026-12-29): first level done in the README, not yet tested.**
+- Done: `restart: true` on GrimTorrenter's `depends_on: gluetun` in the README example, the
+  note under it rewritten, and `design_docs/0104` revised. Needs Docker Compose 2.17+.
+- To do on the deployment: add the same line to the deployed compose file, then test it the
+  way the outage happened - let the automatic updater replace gluetun (or trigger it by hand)
+  and see whether GrimTorrenter comes back with trackers answering. `restart: true` only acts
+  on restarts Compose performs, so an updater that replaces the container through the Docker
+  API may not be covered; that test is what tells us.
+- Also test `docker compose restart gluetun` and `docker restart gluetun`. The first should be
+  covered, the second is expected not to be.
+- If the updater case is not covered, choose between a watchdog container that restarts an
+  unhealthy GrimTorrenter (needs the Docker socket) and the app exiting when it has no network
+  (needs a design doc). Either needs a healthcheck that can tell a dead network from a live
+  one; the image's current one only asks the app's own `/api/system/healthz`.
 
 Depending on the answer:
 - If it is the dead-namespace case: nothing in the app can repair it, but the Trackers check
