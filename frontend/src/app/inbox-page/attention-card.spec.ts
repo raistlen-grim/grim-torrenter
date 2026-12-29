@@ -9,6 +9,8 @@ function item(fields: Partial<AttentionItem>): AttentionItem {
   return {
     id: 'x',
     kind: 'NOT_PROGRESSING',
+    level: 'PROBLEM',
+    dismissible: false,
     sinceEpochMillis: NOW - 3 * HOUR,
     infoHash: 'aa',
     name: 'Sintel',
@@ -18,6 +20,13 @@ function item(fields: Partial<AttentionItem>): AttentionItem {
     missingFiles: false,
     check: null,
     message: null,
+    trackersInUse: 0,
+    namesNotResolving: false,
+    seeding: false,
+    seedRatioLimit: null,
+    seedTimeLimitMinutes: null,
+    uploadedBytes: 0,
+    path: null,
     ...fields,
   };
 }
@@ -83,5 +92,28 @@ describe('attentionCard', () => {
     expect(card.text).toBe('/downloads is not writable');
     expect(card.action).toBe('engine');
     expect(card.infoHash).toBeNull();
+  });
+
+  it('says the engine is cut off, and what to restart when names are not resolving', () => {
+    const cutOff = item({
+      kind: 'CUT_OFF',
+      infoHash: null,
+      name: null,
+      reason: null,
+      sinceEpochMillis: NOW - 40 * MINUTE,
+      trackersInUse: 10,
+    });
+
+    const blocked = attentionCard(cutOff, NOW);
+    expect(blocked.heading).toBe("GrimTorrenter can't reach the network");
+    expect(blocked.text).toBe(
+      'None of the 10 trackers in use has answered for 40 minutes, and no peer is connected.',
+    );
+    expect(blocked.detail).toContain('firewall');
+    expect(blocked.action).toBe('engine');
+    expect(blocked.infoHash).toBeNull();
+
+    const noNetwork = attentionCard({ ...cutOff, namesNotResolving: true }, NOW);
+    expect(noNetwork.detail).toContain('restart it');
   });
 });

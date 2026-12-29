@@ -212,6 +212,12 @@ import com.grimtorrenter.engine.mse.EncryptionMode;
  * magnetFetchTimeBudgetSeconds and for the same reason - there's no sensible "unlimited" for a
  * connect timeout, so 0/negative is silently normalized to the default (2s) by the compact
  * constructor below instead.
+ *
+ * <p>finishedNoticesSkipOtherApps (design_docs/0115) leaves a download that another app asked
+ * for through the qBittorrent-compatible API (AddedVia.QBITTORRENT_API) out of the attention
+ * list's "finished" notices. Off by default: most people still want to know, and the notice is
+ * what stops a torrent seeding unnoticed. Read live, on each evaluation. A plain boolean - false
+ * is the right value for a settings.json from before this existed.
  */
 public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                         long uploadRateLimitBytesPerSec, long downloadRateLimitBytesPerSec,
@@ -242,7 +248,8 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                         String proxyHost,
                         int proxyPort,
                         String proxyUsername,
-                        Boolean proxyBlockUnsupported) {
+                        Boolean proxyBlockUnsupported,
+                        boolean finishedNoticesSkipOtherApps) {
 
     /** design_docs/0078 - weekly, a common cadence for public lists (most publish daily at
      * most, and re-downloading more often just costs the publisher bandwidth). */
@@ -380,6 +387,52 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
         if (proxyUsername == null) {
             proxyUsername = "";
         }
+    }
+
+    /** Same as the canonical constructor above but without finishedNoticesSkipOtherApps - for
+     * every caller that predates design_docs/0115, defaulting it off. Same "add a sibling
+     * overload, touch zero existing call sites" pattern as below. */
+    public Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
+                     long uploadRateLimitBytesPerSec, long downloadRateLimitBytesPerSec,
+                     boolean rateLimitScheduleEnabled, String rateLimitScheduleStart, String rateLimitScheduleEnd,
+                     long scheduledUploadRateLimitBytesPerSec, long scheduledDownloadRateLimitBytesPerSec,
+                     EncryptionMode encryptionMode, long rateLimitBurstSeconds,
+                     boolean seedRatioLimitEnabled, double seedRatioLimit,
+                     boolean seedTimeLimitEnabled, long seedTimeLimitMinutes,
+                     int eventLogRetentionDays,
+                     boolean watchFolderEnabled, int watchFolderRetentionDays,
+                     ThemePreference theme,
+                     int magnetFetchTimeBudgetSeconds, int magnetFetchCandidatesPerRound,
+                     int magnetFetchConcurrencyLimit,
+                     int dhtReannounceIntervalSeconds,
+                     int dhtRefreshIntervalSeconds,
+                     int watchFolderPollIntervalSeconds,
+                     boolean authEnabled,
+                     int authTokenTtlDays,
+                     Boolean lsdEnabled,
+                     int lsdAnnounceIntervalSeconds,
+                     int maxConnectionsPerTorrent,
+                     boolean utpEnabled,
+                     int utpConnectTimeoutSeconds,
+                     boolean blocklistEnabled,
+                     String blocklistSource,
+                     Integer blocklistRefreshHours,
+                     boolean proxyEnabled,
+                     String proxyHost,
+                     int proxyPort,
+                     String proxyUsername,
+                     Boolean proxyBlockUnsupported) {
+        this(dhtEnabled, acceptIncomingConnections, uploadRateLimitBytesPerSec, downloadRateLimitBytesPerSec,
+                rateLimitScheduleEnabled, rateLimitScheduleStart, rateLimitScheduleEnd,
+                scheduledUploadRateLimitBytesPerSec, scheduledDownloadRateLimitBytesPerSec, encryptionMode,
+                rateLimitBurstSeconds, seedRatioLimitEnabled, seedRatioLimit, seedTimeLimitEnabled,
+                seedTimeLimitMinutes, eventLogRetentionDays, watchFolderEnabled, watchFolderRetentionDays, theme,
+                magnetFetchTimeBudgetSeconds, magnetFetchCandidatesPerRound, magnetFetchConcurrencyLimit,
+                dhtReannounceIntervalSeconds, dhtRefreshIntervalSeconds, watchFolderPollIntervalSeconds, authEnabled,
+                authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
+                utpConnectTimeoutSeconds, blocklistEnabled, blocklistSource, blocklistRefreshHours,
+                proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported,
+                false);
     }
 
     /** Same as the canonical constructor above but without the five proxy fields - for every
@@ -906,7 +959,8 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                 dhtReannounceIntervalSeconds, dhtRefreshIntervalSeconds, watchFolderPollIntervalSeconds, authEnabled,
                 authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
                 utpConnectTimeoutSeconds, enabled, source, refreshHours,
-                proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported);
+                proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported,
+                finishedNoticesSkipOtherApps);
     }
 
     /** A copy with the proxy fields replaced (design_docs/0079) - same purpose as
@@ -921,7 +975,23 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                 dhtReannounceIntervalSeconds, dhtRefreshIntervalSeconds, watchFolderPollIntervalSeconds, authEnabled,
                 authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
                 utpConnectTimeoutSeconds, blocklistEnabled, blocklistSource, blocklistRefreshHours,
-                enabled, host, port, username, blockUnsupported);
+                enabled, host, port, username, blockUnsupported, finishedNoticesSkipOtherApps);
+    }
+
+    /** A copy with finishedNoticesSkipOtherApps replaced (design_docs/0115) - same purpose as
+     * withBlocklist() above. */
+    public Settings withFinishedNoticesSkipOtherApps(boolean skip) {
+        return new Settings(dhtEnabled, acceptIncomingConnections, uploadRateLimitBytesPerSec, downloadRateLimitBytesPerSec,
+                rateLimitScheduleEnabled, rateLimitScheduleStart, rateLimitScheduleEnd,
+                scheduledUploadRateLimitBytesPerSec, scheduledDownloadRateLimitBytesPerSec, encryptionMode,
+                rateLimitBurstSeconds, seedRatioLimitEnabled, seedRatioLimit, seedTimeLimitEnabled,
+                seedTimeLimitMinutes, eventLogRetentionDays, watchFolderEnabled, watchFolderRetentionDays, theme,
+                magnetFetchTimeBudgetSeconds, magnetFetchCandidatesPerRound, magnetFetchConcurrencyLimit,
+                dhtReannounceIntervalSeconds, dhtRefreshIntervalSeconds, watchFolderPollIntervalSeconds, authEnabled,
+                authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
+                utpConnectTimeoutSeconds, blocklistEnabled, blocklistSource, blocklistRefreshHours,
+                proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported,
+                skip);
     }
 
     /** Both rate limits (base and scheduled) default to unlimited (0) - opting into a cap is

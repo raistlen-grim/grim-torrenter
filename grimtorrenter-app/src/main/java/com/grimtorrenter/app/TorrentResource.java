@@ -1,5 +1,6 @@
 package com.grimtorrenter.app;
 
+import com.grimtorrenter.engine.torrent.AddedVia;
 import com.grimtorrenter.engine.engine.TorrentEngine;
 import com.grimtorrenter.engine.magnet.MagnetLink;
 import com.grimtorrenter.engine.metainfo.InfoHash;
@@ -198,7 +199,8 @@ public class TorrentResource {
     }
 
     private static TorrentEngine.AddOptions addOptions(List<String> labelIds, boolean stopped) {
-        return new TorrentEngine.AddOptions(labelIds == null ? List.of() : labelIds, stopped, null);
+        return new TorrentEngine.AddOptions(labelIds == null ? List.of() : labelIds, stopped, null,
+                AddedVia.REST_API);
     }
 
     /** 404 for an unknown torrent, like every other per-torrent endpoint (design_docs/0094). A

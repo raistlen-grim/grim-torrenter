@@ -87,7 +87,7 @@ public final class TrackedTrackerClient implements TrackerClient {
         Instant now = clock.instant();
         status = new TrackerStatus(url, tier, TrackerStatus.State.WORKING, now,
                 now.plusSeconds(response.interval()), null, response.complete(), response.incomplete(),
-                response.peers().size());
+                response.peers().size(), null);
         consecutiveFailures = 0;
         failingSince = null;
         if (!reportedUnreachable) {
@@ -107,7 +107,8 @@ public final class TrackedTrackerClient implements TrackerClient {
         Instant now = clock.instant();
         TrackerStatus previous = status;
         status = new TrackerStatus(url, tier, TrackerStatus.State.ERROR, now, null,
-                e.getMessage(), previous.seeders(), previous.leechers(), previous.peers());
+                e.getMessage(), previous.seeders(), previous.leechers(), previous.peers(),
+                TrackerErrors.kind(e));
         succeedingSince = null;
         consecutiveFailures++;
         if (failingSince == null) {

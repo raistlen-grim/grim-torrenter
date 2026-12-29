@@ -56,6 +56,10 @@ export function parseEventMessage(data: unknown): TorrentEventMessage | null {
 function isAttention(value: unknown): value is Attention {
   return (
     isRecord(value) &&
+    typeof value['problemCount'] === 'number' &&
+    typeof value['noticeCount'] === 'number' &&
+    typeof value['noticeRetentionDays'] === 'number' &&
+    typeof value['moreFinished'] === 'number' &&
     Array.isArray(value['items']) &&
     value['items'].every(
       (item) => isRecord(item) && typeof item['id'] === 'string' && typeof item['kind'] === 'string',

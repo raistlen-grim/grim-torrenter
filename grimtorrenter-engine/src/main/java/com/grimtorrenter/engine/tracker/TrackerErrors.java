@@ -45,6 +45,16 @@ final class TrackerErrors {
         return error == null ? "unknown error" : error.getClass().getSimpleName();
     }
 
+    /** The same walk as reason(), answering only "was it the name lookup?". */
+    static TrackerStatus.ErrorKind kind(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof UnknownHostException || t instanceof UnresolvedAddressException) {
+                return TrackerStatus.ErrorKind.NAME_RESOLUTION;
+            }
+        }
+        return TrackerStatus.ErrorKind.OTHER;
+    }
+
     private static String known(Throwable t) {
         if (t instanceof HttpConnectTimeoutException) {
             return "timed out connecting";

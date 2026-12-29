@@ -406,6 +406,7 @@ public final class TorrentSession implements AutoCloseable {
      * post-construction setter rather than threaded through create()/restoreAsync() like file
      * priorities are (design_docs/0075). */
     private volatile List<String> labelIds = List.of();
+    private volatile AddedVia addedVia;
 
     /** The engine-wide IP blocklist (design_docs/0078), or IpFilter.NONE until one is set. A
      * post-construction setter rather than a factory parameter: nothing needs the filter before a
@@ -2967,6 +2968,16 @@ public final class TorrentSession implements AutoCloseable {
 
     public void setLabelIds(List<String> ids) {
         this.labelIds = List.copyOf(ids);
+    }
+
+    /** How this torrent was added, or null when that was never recorded - see AddedVia. */
+    public AddedVia addedVia() {
+        return addedVia;
+    }
+
+    /** Set once by TorrentEngine from the torrent's record, before the session is visible. */
+    public void setAddedVia(AddedVia addedVia) {
+        this.addedVia = addedVia;
     }
 
     public FilePriorities filePriorities() {

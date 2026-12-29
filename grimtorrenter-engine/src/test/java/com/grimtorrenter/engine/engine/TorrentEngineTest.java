@@ -29,6 +29,7 @@ import com.grimtorrenter.engine.peerwire.PeerWireCodec;
 import com.grimtorrenter.engine.settings.InMemorySettingsStore;
 import com.grimtorrenter.engine.settings.Settings;
 import com.grimtorrenter.engine.storage.FileHandlePool;
+import com.grimtorrenter.engine.torrent.AddedVia;
 import com.grimtorrenter.engine.torrent.SeedingLimitOverride;
 import com.grimtorrenter.engine.torrent.TorrentSession;
 import com.grimtorrenter.engine.torrent.TorrentSessionListener;
@@ -1471,6 +1472,47 @@ class TorrentEngineTest {
         awaitState(restored, TorrentState.STOPPED);
         assertEquals(List.of(tv.id(), extra.id()), restored.labelIds());
         assertEquals(limits, restored.seedingLimitOverride());
+    }
+
+    /** design_docs/0115: how a torrent was added is recorded with it and survives a restart; one
+     * added without saying has none, and unknown is not guessed. */
+    @Test
+    void howATorrentWasAddedIsKeptWithItAcrossARestart(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer();
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+
+        TorrentSession told = engine.addTorrent(torrentBytes("added-via.bin", fill(20, 31), announceUrl),
+                new TorrentEngine.AddOptions(List.of(), true, null, AddedVia.QBITTORRENT_API)).session();
+        TorrentSession untold = engine.addTorrent(torrentBytes("added-via-unknown.bin", fill(20, 32), announceUrl),
+                new TorrentEngine.AddOptions(List.of(), true, null)).session();
+
+        assertEquals(AddedVia.QBITTORRENT_API, told.addedVia());
+        assertNull(untold.addedVia());
+
+        TorrentEngine secondEngine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        secondEngine.restore();
+
+        assertEquals(AddedVia.QBITTORRENT_API,
+                secondEngine.getTorrent(told.metadata().infoHash()).orElseThrow().addedVia());
+        assertNull(secondEngine.getTorrent(untold.metadata().infoHash()).orElseThrow().addedVia());
+    }
+
+    /** A magnet says how it was added when it is added, long before there is a torrent to say it
+     * about. The torrent it resolves into must still know. */
+    @Test
+    void aMagnetKeepsHowItWasAddedWhenItResolves(@TempDir Path tempDir) throws Exception {
+        String announceUrl = startFakeTrackerServer();
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        byte[] infoDict = infoDictBytes("added-via-magnet.bin", fill(20, 33));
+        MagnetLink magnet = new MagnetLink(InfoHash.of(sha1(infoDict)), "added-via-magnet.bin", List.of(announceUrl));
+        // Added stopped, so no real fetch starts; the resolution is driven by hand below.
+        engine.addMagnet(magnet, new TorrentEngine.AddOptions(List.of(), true, null, AddedVia.QBITTORRENT_API));
+
+        engine.addFetchedTorrent(magnet, infoDict, List.of(announceUrl), null);
+
+        TorrentSession session = engine.getTorrent(magnet.infoHash()).orElseThrow();
+        assertEquals(AddedVia.QBITTORRENT_API, session.addedVia());
+        session.stop();
     }
 
     /** Validation happens before anything is written: an unknown label leaves no torrent and no

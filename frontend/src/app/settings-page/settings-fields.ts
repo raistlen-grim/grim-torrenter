@@ -47,6 +47,7 @@ export type GroupId =
   | 'blocklist'
   | 'watch'
   | 'magnets'
+  | 'inbox'
   | 'activity'
   | 'security';
 
@@ -160,6 +161,14 @@ export const GROUPS: readonly Group[] = [
       { kind: 'number', key: 'magnetFetchTimeBudgetSeconds', label: 'Give up after', hint: 'Applies to magnet links added from now on.', unit: 'seconds', min: 1 },
       { kind: 'number', key: 'magnetFetchCandidatesPerRound', label: 'Peers to ask', hint: 'How many peers are asked for the details.', unit: 'peers', min: 1 },
       { kind: 'number', key: 'magnetFetchConcurrencyLimit', label: 'Ask at once', hint: 'How many of them are asked at the same time.', unit: 'peers', min: 1 },
+    ],
+  },
+  {
+    id: 'inbox',
+    label: 'Inbox',
+    hint: 'What the Inbox tells you about.',
+    fields: [
+      { kind: 'toggle', key: 'finishedNoticesSkipOtherApps', label: 'Leave out downloads other apps asked for', hint: 'Finished downloads that an app such as Sonarr or Radarr added are not listed. Turn this on only if that app also removes them when they are done: the list is what stops a torrent seeding unnoticed. Problems with those downloads are still shown.' },
     ],
   },
   {

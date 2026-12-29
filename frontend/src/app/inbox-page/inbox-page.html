@@ -50,4 +50,82 @@
       }
     </ul>
   }
+
+  @if (finished().length > 0) {
+    <section aria-labelledby="finished-heading" class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div class="flex flex-col gap-1">
+          <h2 id="finished-heading" class="font-display text-xl font-bold">Finished</h2>
+          @if (notices(); as info) {
+            <p class="text-muted-foreground text-sm">
+              Finished downloads stay here for {{ info.retentionDays }} days, or until you dismiss them.
+              One still seeding with no limit stays until you deal with it.
+            </p>
+          }
+        </div>
+        <button hlmBtn variant="outline" class="h-11 px-4" (click)="dismissAll()">Dismiss all</button>
+      </div>
+
+      <ul class="flex flex-col gap-3">
+        @for (card of finishedShown(); track card.id) {
+          <li class="bg-card flex flex-col gap-3 rounded-xl border p-4">
+            <div class="flex flex-col gap-1">
+              <h3 class="font-semibold wrap-anywhere">{{ card.heading }}</h3>
+              <p>
+                {{ card.when }}
+                <span [class.font-semibold]="card.unlimited">{{ card.seeding }}</span>
+              </p>
+              <p class="text-muted-foreground text-sm">{{ card.uploaded }}</p>
+              @if (card.path) {
+                <p class="text-muted-foreground font-mono text-sm wrap-anywhere">
+                  <span class="sr-only">Files are in </span>{{ card.path }}
+                </p>
+              }
+            </div>
+            <div class="flex flex-wrap gap-2">
+              @if (card.canStopSeeding) {
+                <button hlmBtn class="h-11 px-4" (click)="stopSeeding(card)">Stop seeding</button>
+              }
+              @if (card.canKeepSeeding) {
+                <button hlmBtn variant="outline" class="h-11 px-4" (click)="keepSeeding(card)">
+                  Keep seeding with no limit
+                </button>
+              }
+              @if (card.infoHash; as infoHash) {
+                <a hlmBtn variant="outline" [routerLink]="['/torrents', infoHash]" class="h-11 px-4">
+                  Open the torrent
+                </a>
+              }
+              <button hlmBtn variant="outline" class="h-11 px-4" (click)="remove(card)">
+                Remove, keep the files
+              </button>
+              <button
+                hlmBtn
+                variant="ghost"
+                class="h-11 px-4"
+                [attr.aria-label]="'Dismiss ' + card.heading"
+                (click)="dismiss(card)"
+              >
+                Dismiss
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (finishedHidden() > 0) {
+        <button hlmBtn variant="outline" class="h-11 self-start px-4" (click)="showAllFinished.set(true)">
+          {{ finishedHidden() }} more finished
+        </button>
+      }
+      @if (notices(); as info) {
+        @if (info.more > 0) {
+          <p class="text-muted-foreground text-sm">
+            And {{ info.more }} older ones not shown.
+            <a routerLink="/activity" class="text-primary underline-offset-4 hover:underline">See them in Activity</a>
+          </p>
+        }
+      }
+    </section>
+  }
 </div>

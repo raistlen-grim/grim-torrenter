@@ -1,5 +1,6 @@
 package com.grimtorrenter.app;
 
+import com.grimtorrenter.engine.torrent.AddedVia;
 import com.grimtorrenter.engine.engine.TorrentEngine;
 import com.grimtorrenter.engine.label.Label;
 import com.grimtorrenter.engine.label.LabelConflictException;
@@ -286,7 +287,8 @@ public class QbtTorrentResource {
         // Scryer sends both names with the same value; if they ever disagree, stopped wins.
         String stoppedValue = request.stopped() != null ? request.stopped() : request.paused();
         boolean stopped = stoppedValue != null && Boolean.parseBoolean(stoppedValue.strip());
-        TorrentEngine.AddOptions options = new TorrentEngine.AddOptions(labelIds, stopped, override);
+        TorrentEngine.AddOptions options = new TorrentEngine.AddOptions(labelIds, stopped, override,
+                AddedVia.QBITTORRENT_API);
 
         String category = categoryId;
         int accepted = 0;

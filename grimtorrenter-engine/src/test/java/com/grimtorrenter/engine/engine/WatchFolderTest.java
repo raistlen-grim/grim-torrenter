@@ -11,6 +11,7 @@ import com.grimtorrenter.engine.mse.EncryptionMode;
 import com.grimtorrenter.engine.settings.InMemorySettingsStore;
 import com.grimtorrenter.engine.settings.Settings;
 import com.grimtorrenter.engine.storage.FileHandlePool;
+import com.grimtorrenter.engine.torrent.AddedVia;
 import com.grimtorrenter.engine.torrent.TorrentSession;
 import com.grimtorrenter.engine.torrent.TorrentSessionListener;
 import com.grimtorrenter.engine.torrent.TorrentState;
@@ -127,6 +128,8 @@ class WatchFolderTest {
                 .filter(e -> e.type() == EventType.ADDED && "Added via watch folder".equals(e.message())
                         && "watch-add.bin".equals(e.torrentName()))
                 .count());
+        // design_docs/0115: the torrent itself says where it came from.
+        assertEquals(AddedVia.WATCH_FOLDER, engine.listTorrents().iterator().next().addedVia());
     }
 
     @Test

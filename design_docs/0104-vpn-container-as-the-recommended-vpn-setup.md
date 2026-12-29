@@ -78,6 +78,13 @@ it is - most users have no VPN, and a second Compose file would duplicate the RE
   design doc and careful limits). What the app can do meanwhile is say so clearly; see the
   "engine is cut off" attention item in `TODO.md`. Not yet tested against the updater that
   caused the outage.
+- **Slow VPN start (added 2026-12-29).** `depends_on: service_healthy` makes Compose give up
+  ("container gluetun is unhealthy") when the VPN takes longer to connect than gluetun's own
+  health check allows, which is a few seconds; on the deployment above it takes about a
+  minute. The example now sets `healthcheck: start_period: 2m` on gluetun, so it stays
+  "starting" until the tunnel is up and Compose keeps waiting. Confirmed on that deployment.
+  The alternative, `condition: service_started`, starts GrimTorrenter at once; safe (gluetun
+  blocks traffic until the tunnel is up) but every first announce fails, so it is the fallback.
 - **Leak on VPN drop.** gluetun's firewall blocks traffic while the tunnel is down, so the app's
   traffic can't fall back to the real address - better than host networking, where that depends
   on the host client's kill switch being on.

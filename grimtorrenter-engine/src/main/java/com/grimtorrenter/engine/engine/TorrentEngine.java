@@ -43,6 +43,7 @@ import com.grimtorrenter.engine.settings.InMemorySettingsStore;
 import com.grimtorrenter.engine.settings.Settings;
 import com.grimtorrenter.engine.settings.SettingsStore;
 import com.grimtorrenter.engine.storage.FileHandlePool;
+import com.grimtorrenter.engine.torrent.AddedVia;
 import com.grimtorrenter.engine.torrent.SeedingLimitOverride;
 import com.grimtorrenter.engine.torrent.SeedingLimits;
 import com.grimtorrenter.engine.piece.FilePriorities;
@@ -209,6 +210,11 @@ public final class TorrentEngine {
      * migration/backfill for those (see readAddedAtMarker()) - "unknown" is a real, permanent
      * state for them, not something to guess at. */
     private static final String ADDED_AT_MARKER_FILENAME = ".grimtorrenter-added-at";
+
+    /** How this torrent was added - an AddedVia name (design_docs/0115). Written when the add
+     * says (a magnet's at the moment it is added, so it is still there when the metadata
+     * arrives, even across a restart), absent on anything added before this existed. */
+    private static final String ADDED_VIA_MARKER_FILENAME = ".grimtorrenter-added-via";
 
     /** Marks a config/torrents/<infoHash> directory as "a magnet metadata fetch is (or was,
      * when the process last ran) in progress" rather than a resolved torrent - present exactly
@@ -1371,9 +1377,16 @@ public final class TorrentEngine {
      * leaves whatever the torrent's record already has - INHERIT for a new one). They apply only
      * when the add actually creates the torrent; an add of something already present changes
      * nothing. */
-    public record AddOptions(List<String> labelIds, boolean stopped, SeedingLimitOverride seedingLimitOverride) {
+    public record AddOptions(List<String> labelIds, boolean stopped, SeedingLimitOverride seedingLimitOverride,
+                             AddedVia addedVia) {
 
         public static final AddOptions DEFAULT = new AddOptions(List.of(), false, null);
+
+        /** Without saying how it was added: the record keeps whatever it already says (nothing,
+         * for a new torrent). See design_docs/0115. */
+        public AddOptions(List<String> labelIds, boolean stopped, SeedingLimitOverride seedingLimitOverride) {
+            this(labelIds, stopped, seedingLimitOverride, null);
+        }
 
         public AddOptions {
             labelIds = List.copyOf(labelIds);
@@ -1511,6 +1524,12 @@ public final class TorrentEngine {
                 writeTorrentFileMarker(configTorrentDirectory, torrentFileBytes);
                 writeStateMarker(configTorrentDirectory, options.stopped() ? STATE_STOPPED : STATE_RUNNING);
                 writeAddedAtMarker(configTorrentDirectory, addedAt);
+                // Null for a magnet that has just resolved: its marker was written when the
+                // magnet was added, and is left as it is. See design_docs/0115.
+                AddedVia addedVia = addedVia(options, source);
+                if (addedVia != null) {
+                    writeAddedViaMarker(configTorrentDirectory, addedVia);
+                }
                 // The add's own labels and limits, written before buildSession() reads the
                 // markers back - so a torrent added stopped and labelled is never visible
                 // unlabelled or running, not even for a moment. Left alone when not asked for, so
@@ -1599,6 +1618,7 @@ public final class TorrentEngine {
                         utpConnectTimeoutSeconds, filePriorities, origin == SessionOrigin.RESTORED);
         sessionRef.set(session);
         session.setLabelIds(readLabelIdsMarker(configTorrentDirectory));
+        session.setAddedVia(readAddedViaMarker(configTorrentDirectory));
         session.setIpFilter(blocklist);
         session.setProxyProvider(proxyConfig);
         directories.put(metadata.infoHash(), contentPathFor(metadata, torrentDirectory));
@@ -1677,6 +1697,10 @@ public final class TorrentEngine {
         // reasoning as design_docs/0069 - see design_docs/0070.
         try {
             writeMagnetPendingMarker(configTorrentDirectory(infoHash), pending);
+            AddedVia addedVia = addedVia(options, source);
+            if (addedVia != null) {
+                writeAddedViaMarker(configTorrentDirectory(infoHash), addedVia);
+            }
         } catch (RuntimeException e) {
             pendingMagnets.remove(infoHash, pending);
             throw e;
@@ -2658,6 +2682,26 @@ public final class TorrentEngine {
     private static Instant readAddedAtMarker(Path directory) {
         return readMarker(directory, ADDED_AT_MARKER_FILENAME, "added-at marker", null,
                 marker -> Instant.parse(Files.readString(marker).strip()));
+    }
+
+    /** What the add says, or the watch folder when the add came from there - its scans pass a
+     * source and no options. Null when neither says. */
+    private static AddedVia addedVia(AddOptions options, String source) {
+        if (options.addedVia() != null) {
+            return options.addedVia();
+        }
+        return WATCH_FOLDER_SOURCE.equals(source) ? AddedVia.WATCH_FOLDER : null;
+    }
+
+    private static void writeAddedViaMarker(Path directory, AddedVia addedVia) {
+        writeMarker(directory, ADDED_VIA_MARKER_FILENAME, "added-via marker", addedVia.name());
+    }
+
+    /** Null when absent or unreadable (a name this version doesn't know included): unknown
+     * stays unknown. */
+    private static AddedVia readAddedViaMarker(Path directory) {
+        return readMarker(directory, ADDED_VIA_MARKER_FILENAME, "added-via marker", null,
+                marker -> AddedVia.valueOf(Files.readString(marker).strip()));
     }
 
     private static void writeDownloadPathMarker(Path configTorrentDirectory, Path downloadPath) {

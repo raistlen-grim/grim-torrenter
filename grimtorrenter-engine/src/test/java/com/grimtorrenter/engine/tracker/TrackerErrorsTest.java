@@ -28,6 +28,18 @@ class TrackerErrorsTest {
         assertEquals("could not connect", TrackerErrors.reason(new ConnectException()));
     }
 
+    /** design_docs/0115: the category a caller acts on, found through the same cause chain. */
+    @Test
+    void aFailedNameLookupIsItsOwnKindHoweverDeeplyItIsWrapped() {
+        TrackerException wrapped = new TrackerException("Could not resolve UDP tracker host 'x'",
+                new UnknownHostException("x"));
+
+        assertEquals(TrackerStatus.ErrorKind.NAME_RESOLUTION, TrackerErrors.kind(wrapped));
+        assertEquals(TrackerStatus.ErrorKind.OTHER, TrackerErrors.kind(new TrackerException("timed out")));
+        assertEquals(TrackerStatus.ErrorKind.OTHER,
+                TrackerErrors.kind(new TrackerException("failed", new ConnectException("Connection refused"))));
+    }
+
     @Test
     void looksThroughTheCauseChain() {
         IOException wrapped = new IOException(null, new ConnectException("Connection refused"));

@@ -1431,7 +1431,7 @@ class TorrentSessionTest {
         FakeTrackerClient tracker = new FakeTrackerClient();
         List<TrackerStatus> expected = List.of(
                 new TrackerStatus("http://tracker.example/announce", 0, TrackerStatus.State.WORKING,
-                        null, null, null, 5, 2, 30));
+                        null, null, null, 5, 2, 30, null));
         tracker.statusesToReturn = expected;
 
         try (TorrentSession session = TorrentSession.create(metadata, tracker, tempDir,

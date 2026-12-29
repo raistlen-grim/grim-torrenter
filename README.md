@@ -158,6 +158,10 @@ services:
       # GrimTorrenter's web UI. It goes here, not on grimtorrenter, because the two share
       # gluetun's network. Change only the first number to use another port.
       - "8080:8080"
+    healthcheck:
+      # Time for the VPN to connect before gluetun counts as unhealthy. Without it, a
+      # connection that takes more than a few seconds stops grimtorrenter from starting.
+      start_period: 2m
 
   grimtorrenter:
     image: ghcr.io/raistlen-grim/grim-torrenter:latest
@@ -188,6 +192,10 @@ services:
   incoming connections anyway; see [Known limitations](#known-limitations).
 - **Turn off any VPN client on the machine itself**, or gluetun's connection runs inside it and
   may be blocked by it.
+- **If `docker compose up -d` fails with "container gluetun is unhealthy"**, the VPN took longer
+  to connect than `start_period` allows. Run it again once `docker ps` shows gluetun as
+  healthy, and raise `start_period`. If gluetun never becomes healthy, `docker logs gluetun`
+  says why.
 - **GrimTorrenter has to restart whenever gluetun does.** It uses gluetun's network, and a
   restarted gluetun has a new one; GrimTorrenter is left on the old, dead one, and every tracker
   fails with "Could not resolve ... host". `restart: true` above handles restarts made through

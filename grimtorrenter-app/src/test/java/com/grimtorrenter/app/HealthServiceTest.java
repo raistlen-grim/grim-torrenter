@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The health report's individual rules, without booting the app - design_docs/0086. */
@@ -111,8 +112,39 @@ class HealthServiceTest {
         assertEquals("1.5 MB", HealthService.formatBytes(3L << 19));
     }
 
+    /** design_docs/0115: the summary the attention list's "cut off" rule reads. */
+    @Test
+    void trackerSummaryCountsEachTrackerOnceAndSaysWhenEveryFailureIsANameLookup() {
+        TrackerStatus aUnresolved = unresolved("udp://a/announce");
+        TrackerStatus bUnresolved = unresolved("udp://b/announce");
+        TrackerStatus bTimedOut = tracker("udp://b/announce", TrackerStatus.State.ERROR, "timed out");
+        TrackerStatus cWorking = tracker("udp://c/announce", TrackerStatus.State.WORKING, null);
+
+        HealthService.TrackerSummary allUnresolved =
+                HealthService.trackerSummary(List.of(List.of(aUnresolved, bUnresolved), List.of(aUnresolved)));
+        assertEquals(new HealthService.TrackerSummary(2, 2, true), allUnresolved);
+        assertTrue(allUnresolved.noneAnswering());
+
+        HealthService.TrackerSummary mixedReasons =
+                HealthService.trackerSummary(List.of(List.of(aUnresolved, bTimedOut)));
+        assertEquals(new HealthService.TrackerSummary(2, 2, false), mixedReasons);
+
+        HealthService.TrackerSummary oneWorking =
+                HealthService.trackerSummary(List.of(List.of(aUnresolved, bUnresolved, cWorking)));
+        assertFalse(oneWorking.noneAnswering());
+
+        assertFalse(HealthService.trackerSummary(List.of(List.of(aUnresolved))).noneAnswering());
+        assertEquals(new HealthService.TrackerSummary(0, 0, false), HealthService.trackerSummary(List.of()));
+    }
+
+    private static TrackerStatus unresolved(String url) {
+        return new TrackerStatus(url, 0, TrackerStatus.State.ERROR, null, null, "could not resolve the host name",
+                null, null, null, TrackerStatus.ErrorKind.NAME_RESOLUTION);
+    }
+
     private static TrackerStatus tracker(String url, TrackerStatus.State state, String lastError) {
-        return new TrackerStatus(url, 0, state, null, null, lastError, null, null, null);
+        return new TrackerStatus(url, 0, state, null, null, lastError, null, null, null,
+                lastError == null ? null : TrackerStatus.ErrorKind.OTHER);
     }
 
     /** design_docs/0089: every tracker failing across the running torrents is the pattern a

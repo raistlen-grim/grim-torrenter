@@ -134,7 +134,18 @@ tracker never raise an item on their own; they appear as the reason inside one.
   carries stalled torrents (with how long, and the reason from `etaStatus`), missing files,
   watch-folder failures and long-waiting magnets, so any client gets the same list. Sent as a
   kind and fields, per the item above, not as text.
-- **Finished downloads in the Inbox** (asked for 2026-12-28). Someone waiting for a download
+- **Finished downloads in the Inbox: written 2026-12-29, see `design_docs/0115`** (all three
+  steps; the notes below are the original ask, kept for the reasoning). Still to do:
+  - Build and run step 2, then check it by hand: a download finishing appears under
+    "Finished"; Dismiss and "Dismiss all" hold across a second browser and a restart; Stop
+    seeding, Keep seeding with no limit and Remove each do what they say.
+  - Step 3 is written (the "added via" marker and the setting, off by default, to leave out
+    downloads other apps asked for): build and run it, then check by hand with a torrent added
+    through the qBittorrent-compatible API that the setting hides and shows its notice.
+  - A torrent added already complete also gets a "Finished" item, because the engine keeps
+    nothing that tells it from a real download. Decide after using it whether that needs a
+    persisted "downloaded here" figure.
+- **The original ask** (2026-12-28). Someone waiting for a download
   opens the app to see whether it is done, and today has to go to the Library to find out. The
   Inbox should also be where the app tells you what you were waiting for, not only what is
   wrong: a "Finished" item when a torrent completes, shown apart from (and below) the items
@@ -701,7 +712,10 @@ To record the next time it happens, before restarting anything:
 **Compose file fix (2026-12-29): first level done in the README, not yet tested.**
 - Done: `restart: true` on GrimTorrenter's `depends_on: gluetun` in the README example, the
   note under it rewritten, and `design_docs/0104` revised. Needs Docker Compose 2.17+.
-- To do on the deployment: add the same line to the deployed compose file, then test it the
+- Done on the deployment (2026-12-29): `restart: true` added, plus `healthcheck: start_period:
+  2m` on gluetun, which it needed because the VPN takes about a minute to connect (now in the
+  README too).
+- Still to do there: test it the
   way the outage happened - let the automatic updater replace gluetun (or trigger it by hand)
   and see whether GrimTorrenter comes back with trackers answering. `restart: true` only acts
   on restarts Compose performs, so an updater that replaces the container through the Docker

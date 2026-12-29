@@ -1,6 +1,7 @@
 # 0110 - A server-decided "needs attention" list
 
-Status: Accepted (2026-12-28). First slice built and run by the user. Implements the Inbox
+Status: Accepted (2026-12-28). First slice built and run by the user. Extended by
+[[0115-attention-list-second-slice]] (levels, two counts, `CUT_OFF`, finished downloads). Implements the Inbox
 of [[0108-ui-rebuild-structure-identity-and-component-library]] and that doc's principles 1, 2
 and 4. Builds on [[0086-health-page-and-healthcheck]] and
 [[0102-server-side-transfer-rates-eta-and-history]].

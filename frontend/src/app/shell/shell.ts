@@ -49,9 +49,10 @@ export class Shell {
   readonly widePlaces = WIDE_PLACES;
   readonly phonePlaces = PHONE_PLACES;
 
-  /** How many things need the user, from the server's own list (design_docs/0110). 0 until the
-   * first list arrives, so nothing flashes on load. */
-  readonly attentionCount = computed(() => this.events.attention()?.length ?? 0);
+  /** The two counts beside "Inbox", the server's own and kept apart (design_docs/0115): what is
+   * wrong, and what has finished. 0 until the first list arrives, so nothing flashes on load. */
+  readonly problemCount = computed(() => this.events.attentionCounts()?.problems ?? 0);
+  readonly noticeCount = computed(() => this.events.attentionCounts()?.notices ?? 0);
 
   readonly downloadRate = computed(() => this.events.transfer()?.downloadRateBytesPerSec ?? 0);
   readonly uploadRate = computed(() => this.events.transfer()?.uploadRateBytesPerSec ?? 0);

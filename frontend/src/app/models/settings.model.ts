@@ -148,4 +148,7 @@ export interface Settings {
   proxyPort: number;
   proxyUsername: string;
   proxyBlockUnsupported: boolean;
+  /** design_docs/0115 - leave finished downloads that another app added through the
+   * qBittorrent-compatible API out of the Inbox. Off by default; takes effect at once. */
+  finishedNoticesSkipOtherApps: boolean;
 }

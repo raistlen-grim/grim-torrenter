@@ -21,10 +21,17 @@
             class="hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground rounded-md px-3.5 py-2.5 text-sm font-medium aria-[current=page]:font-semibold"
           >
             {{ place.label }}
-            @if (place.path === '/inbox' && attentionCount() > 0) {
-              <span class="bg-attention-surface text-attention ml-1.5 rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
-                {{ attentionCount() }}<span class="sr-only"> needing you</span>
-              </span>
+            @if (place.path === '/inbox') {
+              @if (problemCount() > 0) {
+                <span class="bg-attention-surface text-attention ml-1.5 rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
+                  {{ problemCount() }}<span class="sr-only"> {{ problemCount() === 1 ? 'problem' : 'problems' }}</span>
+                </span>
+              }
+              @if (noticeCount() > 0) {
+                <span class="bg-muted text-muted-foreground ml-1.5 rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
+                  {{ noticeCount() }}<span class="sr-only"> finished</span>
+                </span>
+              }
             }
           </a>
         }
@@ -89,10 +96,17 @@
         class="text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:text-accent-foreground flex min-h-15 flex-1 items-center justify-center border-t-[3px] border-transparent text-sm font-medium aria-[current=page]:font-semibold"
       >
         {{ place.label }}
-        @if (place.path === '/inbox' && attentionCount() > 0) {
-          <span class="bg-attention-surface text-attention ml-1.5 rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
-            {{ attentionCount() }}<span class="sr-only"> needing you</span>
-          </span>
+        @if (place.path === '/inbox') {
+          @if (problemCount() > 0) {
+            <span class="bg-attention-surface text-attention ml-1.5 rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
+              {{ problemCount() }}<span class="sr-only"> {{ problemCount() === 1 ? 'problem' : 'problems' }}</span>
+            </span>
+          }
+          @if (noticeCount() > 0) {
+            <span class="bg-muted text-muted-foreground ml-1.5 rounded-full px-2 py-0.5 font-mono text-xs font-semibold tabular-nums">
+              {{ noticeCount() }}<span class="sr-only"> finished</span>
+            </span>
+          }
         }
       </a>
     }

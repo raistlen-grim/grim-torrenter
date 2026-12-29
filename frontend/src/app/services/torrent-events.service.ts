@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { AttentionItem } from '../models/attention.model';
+import { Attention, AttentionCounts, AttentionItem, AttentionNotices } from '../models/attention.model';
 import { LibraryEvent } from '../models/events.model';
 import { Torrent, TransferStats } from '../models/torrent.model';
 import { TorrentEventMessage, parseEventMessage } from '../shared/event-message';
@@ -51,6 +51,19 @@ export class TorrentEventsService {
   private readonly latestAttention = signal<AttentionItem[] | null>(null);
   readonly attention = this.latestAttention.asReadonly();
 
+  /** The server's own counts of problems and notices (design_docs/0115) - null until the first
+   * "attention" message. Never worked out here from the items. */
+  private readonly latestAttentionCounts = signal<AttentionCounts | null>(null, {
+    equal: (a, b) => a?.problems === b?.problems && a?.notices === b?.notices,
+  });
+  readonly attentionCounts = this.latestAttentionCounts.asReadonly();
+
+  /** How long notices are kept and how many were not sent, as the server says. */
+  private readonly latestAttentionNotices = signal<AttentionNotices | null>(null, {
+    equal: (a, b) => a?.retentionDays === b?.retentionDays && a?.more === b?.more,
+  });
+  readonly attentionNotices = this.latestAttentionNotices.asReadonly();
+
   /** Library events pushed since this service connected (app start, not page mount) - newest
    * first. EventsPage merges this with its own REST-loaded page of older history rather than
    * this service owning that merge, since it has no reason to know about the REST endpoint
@@ -78,6 +91,20 @@ export class TorrentEventsService {
   /** Closes the socket for good (no reconnect) and forgets everything received, for logout -
    * the next connect(), after logging in again, starts from a fresh REST load. See
    * design_docs/0095. */
+  /** Takes the server's list - from a push, or from the reply to a dismissal, so the page
+   * doesn't wait for the next push to show what the user just did. */
+  applyAttention(attention: Attention): void {
+    this.latestAttention.set(attention.items);
+    this.latestAttentionCounts.set({
+      problems: attention.problemCount,
+      notices: attention.noticeCount,
+    });
+    this.latestAttentionNotices.set({
+      retentionDays: attention.noticeRetentionDays,
+      more: attention.moreFinished,
+    });
+  }
+
   disconnect(): void {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = undefined;
@@ -90,6 +117,8 @@ export class TorrentEventsService {
     this.torrentsByHash.set(new Map());
     this.latestTransfer.set(null);
     this.latestAttention.set(null);
+    this.latestAttentionCounts.set(null);
+    this.latestAttentionNotices.set(null);
     this.recentLibraryEvents.set([]);
   }
 
@@ -176,7 +205,7 @@ export class TorrentEventsService {
         this.latestTransfer.set(message.payload);
         break;
       case 'attention':
-        this.latestAttention.set(message.payload.items);
+        this.applyAttention(message.payload);
         break;
     }
   }

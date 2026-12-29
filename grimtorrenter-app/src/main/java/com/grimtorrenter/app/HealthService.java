@@ -214,12 +214,7 @@ public class HealthService {
      * than a failure: a set of trackers that have all died for real looks the same, and DHT can
      * still be finding peers. See design_docs/0089. */
     static Check trackersCheck(List<List<TrackerStatus>> runningTorrentTrackers) {
-        Map<String, TrackerStatus> byUrl = new LinkedHashMap<>();
-        for (List<TrackerStatus> trackers : runningTorrentTrackers) {
-            for (TrackerStatus tracker : trackers) {
-                byUrl.merge(tracker.url(), tracker, HealthService::moreInformative);
-            }
-        }
+        Map<String, TrackerStatus> byUrl = distinctTrackers(runningTorrentTrackers);
         if (byUrl.isEmpty()) {
             return new Check("trackers", State.DISABLED, "No running torrent uses a tracker");
         }
@@ -246,6 +241,42 @@ public class HealthService {
                 "None of the %d trackers in use is answering. If this lasts, something on this machine's "
                         + "network is probably blocking them - a firewall, or a VPN (see the README).", total)
                 + latest);
+    }
+
+    /** Each tracker once, however many torrents share it, in first-seen order. */
+    private static Map<String, TrackerStatus> distinctTrackers(List<List<TrackerStatus>> runningTorrentTrackers) {
+        Map<String, TrackerStatus> byUrl = new LinkedHashMap<>();
+        for (List<TrackerStatus> trackers : runningTorrentTrackers) {
+            for (TrackerStatus tracker : trackers) {
+                byUrl.merge(tracker.url(), tracker, HealthService::moreInformative);
+            }
+        }
+        return byUrl;
+    }
+
+    /**
+     * The trackers of the running torrents, counted the way trackersCheck() counts them, for the
+     * attention list's "cut off" rule (design_docs/0115) - one definition of "none answering"
+     * for both.
+     *
+     * @param namesNotResolving every failing tracker's latest failure was a name lookup
+     */
+    record TrackerSummary(int total, int failing, boolean namesNotResolving) {
+
+        /** The level at which trackersCheck() warns: two or more in use, every one failing. */
+        boolean noneAnswering() {
+            return total >= 2 && failing == total;
+        }
+    }
+
+    static TrackerSummary trackerSummary(List<List<TrackerStatus>> runningTorrentTrackers) {
+        Map<String, TrackerStatus> byUrl = distinctTrackers(runningTorrentTrackers);
+        List<TrackerStatus> failing = byUrl.values().stream()
+                .filter(t -> t.state() == TrackerStatus.State.ERROR)
+                .toList();
+        boolean namesNotResolving = !failing.isEmpty() && failing.stream()
+                .allMatch(t -> t.lastErrorKind() == TrackerStatus.ErrorKind.NAME_RESOLUTION);
+        return new TrackerSummary(byUrl.size(), failing.size(), namesNotResolving);
     }
 
     /** WORKING beats ERROR beats UNKNOWN when torrents disagree about a shared tracker. */

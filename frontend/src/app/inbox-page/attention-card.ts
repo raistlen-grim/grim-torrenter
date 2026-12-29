@@ -65,6 +65,17 @@ export function attentionCard(item: AttentionItem, nowMillis: number): Attention
         infoHash: item.infoHash,
         action: 'lookForPeers',
       };
+    case 'CUT_OFF':
+      return {
+        id: item.id,
+        heading: "GrimTorrenter can't reach the network",
+        text: `None of the ${count(item.trackersInUse, 'tracker', 'trackers')} in use has answered${lasting ? ` for ${lasting}` : ''}, and no peer is connected.`,
+        detail: item.namesNotResolving
+          ? "Names aren't resolving, which usually means this machine or container has lost its network. If it uses another container's network, such as a VPN container, restart it."
+          : 'Something is probably blocking it: a firewall, or a VPN that has dropped. The Engine page has more.',
+        infoHash: null,
+        action: 'engine',
+      };
     case 'HEALTH':
       return {
         id: item.id,
@@ -73,6 +84,16 @@ export function attentionCard(item: AttentionItem, nowMillis: number): Attention
         detail: '',
         infoHash: null,
         action: 'engine',
+      };
+    case 'FINISHED':
+      // A notice, worded by finishedCard(); the Inbox never passes one here.
+      return {
+        id: item.id,
+        heading: item.name ?? 'A torrent',
+        text: 'Finished.',
+        detail: '',
+        infoHash: item.infoHash,
+        action: 'none',
       };
   }
 }
