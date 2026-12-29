@@ -75,13 +75,19 @@ public class TorrentEventListener implements TorrentSessionListener {
      * wasCompleteOnRestore() (derived independently, from re-verifying the actual data on
      * disk) still guards against. This is exactly the real bug that shipped with 0055's first
      * cut: the same already-long-since-complete torrent recorded a fresh COMPLETED event on
-     * every server restart. */
+     * every server restart.
+     *
+     * <p>hadCompletedBefore(), not completedAtEpochMillis() == 0, is what says "first
+     * completion": the engine stamps the completion time before it changes state, so in this
+     * callback the time is never 0. Checking it meant a real download never recorded COMPLETED
+     * at all - the tests passed because they called this on a session that had never completed
+     * (design_docs/0055, 2026-12-29 addendum). */
     private void recordLibraryEventIfNotable(TorrentSession session, TorrentState oldState, TorrentState newState) {
         EventType type;
         if (newState == TorrentState.ERROR) {
             type = EventType.ERROR;
         } else if (oldState == TorrentState.DOWNLOADING && newState == TorrentState.SEEDING
-                && session.completedAtEpochMillis() == 0 && !session.wasCompleteOnRestore()) {
+                && !session.hadCompletedBefore() && !session.wasCompleteOnRestore()) {
             type = EventType.COMPLETED;
         } else {
             return;

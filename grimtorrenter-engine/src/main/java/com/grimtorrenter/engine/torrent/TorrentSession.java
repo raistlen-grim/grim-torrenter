@@ -272,6 +272,8 @@ public final class TorrentSession implements AutoCloseable {
      * data that was already done - see design_docs/0055's own COMPLETED-event Javadoc and the
      * real duplicate-event bug this field was added to fix. */
     private volatile boolean wasCompleteOnRestore;
+    /** See hadCompletedBefore(). Written under the lock checkForCompletion() takes. */
+    private volatile boolean hadCompletedBefore;
     /** This torrent's uploaded-byte total from every process run before this one, loaded once
      * at construction and never itself mutated afterward - lifetimeUploadedBytes() adds it to
      * bytesUploaded() (this run's own contribution), rather than bytesUploaded() itself being
@@ -1431,6 +1433,7 @@ public final class TorrentSession implements AutoCloseable {
         // without this the row would keep showing that stale message under a healthy state.
         lastError = null;
         recordKnownPeers(peers, source);
+        forgetCompletionIfIncomplete();
         setState(TorrentState.DOWNLOADING);
 
         scheduler = Executors.newSingleThreadScheduledExecutor();
@@ -2422,6 +2425,27 @@ public final class TorrentSession implements AutoCloseable {
         }
     }
 
+    /**
+     * A torrent that has data still to fetch has not completed, whatever its record says. The
+     * stamp is carried across a remove-and-re-add and across restarts (design_docs/0064), which
+     * is right while the data is still there; but a torrent re-added after its files were
+     * deleted, or one that now wants files it had skipped, is downloading again. Without this
+     * it kept the old time for good: its seed-time clock ran from the first completion, and it
+     * was never "newly finished" to the attention list (design_docs/0064, 2026-12-29 addendum).
+     * Cleared here, the next completion stamps a fresh time through the usual guard.
+     *
+     * <p>Called before the state moves to DOWNLOADING, under the same lock checkForCompletion()
+     * stamps under. A complete torrent passing through DOWNLOADING on an ordinary start or
+     * resume is untouched: it is wanted-complete.
+     */
+    private void forgetCompletionIfIncomplete() {
+        synchronized (this) {
+            if (completedAtEpochMillis != 0 && !pieceManager.isWantedComplete()) {
+                completedAtEpochMillis = 0;
+            }
+        }
+    }
+
     private void checkForCompletion() {
         boolean justCompleted;
         synchronized (this) {
@@ -2441,6 +2465,9 @@ public final class TorrentSession implements AutoCloseable {
                 // restart of an already-complete torrent (see its own comment), so without this
                 // guard a routine pause/resume cycle would keep resetting the seed-time clock to
                 // zero. See design_docs/0054/0064.
+                // Recorded before the stamp below overwrites the evidence, and before setState()
+                // calls the listener - see hadCompletedBefore().
+                hadCompletedBefore = completedAtEpochMillis != 0;
                 if (completedAtEpochMillis == 0) {
                     completedAtEpochMillis = System.currentTimeMillis();
                 }
@@ -2503,6 +2530,20 @@ public final class TorrentSession implements AutoCloseable {
     /** See this field's own Javadoc. */
     public boolean wasCompleteOnRestore() {
         return wasCompleteOnRestore;
+    }
+
+    /**
+     * Whether this torrent already had a completion time when it last became complete - true
+     * for a resume or restart of a finished torrent, false for a download that has just
+     * finished for the first time (or again, after forgetCompletionIfIncomplete()).
+     *
+     * <p>For a listener's DOWNLOADING to SEEDING callback. completedAtEpochMillis() can't answer
+     * this there: it is stamped before the state changes, so by the time a listener runs it is
+     * never 0. That is why no COMPLETED library event was ever recorded for a real download
+     * (design_docs/0055, 2026-12-29 addendum).
+     */
+    public boolean hadCompletedBefore() {
+        return hadCompletedBefore;
     }
 
     public SeedingLimitOverride seedingLimitOverride() {
@@ -2996,6 +3037,7 @@ public final class TorrentSession implements AutoCloseable {
                     + " priorities, got " + newPriorities.priorities().size());
         }
         pieceManager.setFilePriorities(newPriorities);
+        forgetCompletionIfIncomplete();
         synchronized (this) {
             if (state == TorrentState.SEEDING && !pieceManager.isWantedComplete()) {
                 setState(TorrentState.DOWNLOADING);

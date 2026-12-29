@@ -104,3 +104,4 @@ app shell.
 **Tests:** `SpaFallbackRouteTest` covers the decision. The route itself needs a built frontend
 on the classpath, so it is checked by hand: open `/engine` directly, refresh on a torrent's
 page, and confirm `/api/nope` is still a JSON 404.
+Confirmed on a local image build on 2026-12-29: `/engine` opens directly.

@@ -229,11 +229,16 @@ class TorrentSessionTest {
         final List<TorrentState> stateChanges = new CopyOnWriteArrayList<>();
         final CountDownLatch seedingLatch = new CountDownLatch(1);
         final CountDownLatch pieceCompletedLatch = new CountDownLatch(1);
+        /** What a listener could tell about the completion at the moment it was told. */
+        final List<Boolean> hadCompletedBeforeWhenSeeding = new CopyOnWriteArrayList<>();
+        final List<Long> completedAtWhenSeeding = new CopyOnWriteArrayList<>();
 
         @Override
         public void onStateChanged(TorrentSession session, TorrentState oldState, TorrentState newState) {
             stateChanges.add(newState);
             if (newState == TorrentState.SEEDING) {
+                hadCompletedBeforeWhenSeeding.add(session.hadCompletedBefore());
+                completedAtWhenSeeding.add(session.completedAtEpochMillis());
                 seedingLatch.countDown();
             }
         }
@@ -587,6 +592,11 @@ class TorrentSessionTest {
             // (grimtorrenter-app) uses to tell a real completion apart from a restore/resume
             // rediscovering old data, and this is the one case that must still count as real.
             assertFalse(session.wasCompleteOnRestore());
+            // What the listener could see when it was told, which is when it decides whether to
+            // record COMPLETED. The time is already stamped by then, so "time == 0" can never
+            // mean "first completion" there; hadCompletedBefore() is what does.
+            assertEquals(List.of(false), listener.hadCompletedBeforeWhenSeeding);
+            assertTrue(listener.completedAtWhenSeeding.get(0) > 0);
         } finally {
             session.stop();
         }

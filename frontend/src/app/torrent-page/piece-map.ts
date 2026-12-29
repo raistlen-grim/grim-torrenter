@@ -53,10 +53,17 @@ export function pieceCells(pieces: readonly PieceState[], maxCells: number): { h
   template: `
     @if (cells().length > 0) {
       <div class="flex flex-col gap-2">
-        <div class="flex flex-wrap gap-px" role="img" [attr.aria-label]="summary()">
+        <!-- A grid, not a wrapping flex row: every cell is the same width on every row. With
+             flex, the cells left over on the last row grew to fill it and read as a second,
+             coarser bar. -->
+        <div
+          class="grid grid-cols-[repeat(auto-fill,minmax(0.25rem,1fr))] gap-px"
+          role="img"
+          [attr.aria-label]="summary()"
+        >
           @for (cell of cells(); track $index) {
             <span
-              class="h-3 min-w-1 flex-[1_0_0.25rem] rounded-[1px]"
+              class="h-3 rounded-[1px]"
               [class.outline]="cell.arriving"
               [class.outline-1]="cell.arriving"
               [class.outline-download]="cell.arriving"

@@ -424,3 +424,28 @@ loading - the message gives the range count and source) and `BLOCKLIST_FAILED` (
 message gives the reason; only recorded when the reason differs from the last one, so a
 persistently unreachable URL doesn't fill the log). Both have null `infoHash`/`torrentName`, like
 `SERVER_STARTED`. See [[0078-ip-blocklist]].
+
+## Addendum (2026-12-29): COMPLETED was never recorded for a real download
+
+**Found on the deployment:** an event log with adds, removes, errors and a seeding limit
+reached, and not one COMPLETED.
+
+**Cause.** `TorrentEventListener` recorded COMPLETED on DOWNLOADING to SEEDING when
+`completedAtEpochMillis() == 0`. `TorrentSession.checkForCompletion()` stamps that time before
+it changes state, deliberately (see its comment on visibility), and the listener is called from
+inside the state change, so the time was never 0 when the listener looked. The listener's tests
+passed because they called it directly on a session that had never completed.
+
+**Fix.** The session records, at the moment it becomes complete and before stamping, whether it
+already had a completion time (`hadCompletedBefore()`). The listener asks that instead.
+`wasCompleteOnRestore()` still guards the case it was added for.
+
+**Tests.** `TorrentSessionTest.downloadsSinglePieceFromFakePeerAndReachesSeeding` now records
+what a listener can see at the callback during a real download, which is the path the earlier
+tests skipped.
+
+**Not changed:** a torrent that was complete when restored and later downloads more (newly
+wanted files) still records no COMPLETED, because `wasCompleteOnRestore()` stays true.
+
+No stability implication: one boolean per session.
+

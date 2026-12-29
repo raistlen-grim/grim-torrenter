@@ -178,3 +178,31 @@ convention - em dash when `completedAtEpochMillis === 0`), and a lifetime Share 
   decision); inconsistent with `SeedingLimitOverride`'s existing precedent, and a
   torrent-directory-scoped fact like this is more naturally tied to the data than to how many
   times it's been removed and re-added through the UI.
+
+## Addendum (2026-12-29): a torrent that is downloading again has not completed
+
+**Found on the deployment.** A torrent that completed on 3 December was removed (record kept)
+and re-added on 29 December, downloaded, and raised no "Finished" item in the Inbox
+([[0115-attention-list-second-slice]]). Its `completedAtEpochMillis` was still 3 December: the
+stamp carries across a re-add, and `checkForCompletion()` only stamps when it is 0.
+
+**The rule is unchanged where it was decided.** Lifetime stats still carry across "remove but
+keep files" and a later re-add, as the user decided above. What changes is narrower: when a
+torrent with a completion time has data still to fetch (`forgetCompletionIfIncomplete()`, on
+entering DOWNLOADING and when file priorities change), the time is cleared, so the next
+completion stamps a fresh one. Upload, active time and wasted bytes are untouched.
+
+- Re-added with its data still there: complete at once, time kept. As before.
+- Re-added after its files were deleted, or files it had skipped are now wanted: it is
+  downloading, so "completed at" is empty until it finishes, then says when it finished this
+  time.
+
+**Other effects, all intended:** the seed-time limit ([[0054-seeding-limits]]) counts from the
+new completion instead of the first one, where before such a torrent could hit a time limit
+the moment it finished; the torrent's page shows no completion date while it is downloading.
+
+**Stability:** one check under the session's existing lock on start and on a priority change.
+No new state on disk; the cleared value reaches the marker through the usual flush.
+
+**Tests:** `TorrentEngineTest.aReAddedTorrentKeepsItsCompletionTimeOnlyWhileItsDataIsStillThere`.
+

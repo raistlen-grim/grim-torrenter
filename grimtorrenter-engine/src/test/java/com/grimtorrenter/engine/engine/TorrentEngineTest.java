@@ -752,6 +752,37 @@ class TorrentEngineTest {
         second.stop();
     }
 
+    /** design_docs/0064, 2026-12-29 addendum. The completion time is carried across a re-add
+     * while the data is still there, and dropped when the torrent has to download again - or it
+     * would keep a completion from its previous life for good. */
+    @Test
+    void aReAddedTorrentKeepsItsCompletionTimeOnlyWhileItsDataIsStillThere(@TempDir Path tempDir)
+            throws IOException, InterruptedException {
+        String announceUrl = startFakeTrackerServer();
+        byte[] content = fill(20, 41);
+        byte[] torrentBytes = torrentBytes("completion-kept.bin", content, announceUrl);
+        TorrentEngine engine = new TorrentEngine(tempDir, 6881, new NoOpListener());
+        InfoHash infoHash = engine.addTorrent(torrentBytes).session().metadata().infoHash();
+        Path stats = tempDir.resolve("torrents").resolve(infoHash.hex()).resolve(".grimtorrenter-lifetime-stats");
+
+        // Its data is still there: complete at once, and it finished when it first finished.
+        engine.removeTorrent(infoHash, false);
+        Files.writeString(stats, "completedAtEpochMillis=1000\n");
+        Files.write(tempDir.resolve("completion-kept.bin"), content);
+        TorrentSession withData = engine.addTorrent(torrentBytes).session();
+        awaitState(withData, TorrentState.SEEDING);
+        assertEquals(1000, withData.completedAtEpochMillis());
+
+        // Its data is gone: it is downloading again, so it has not completed.
+        engine.removeTorrent(infoHash, false);
+        Files.writeString(stats, "completedAtEpochMillis=1000\n");
+        Files.delete(tempDir.resolve("completion-kept.bin"));
+        TorrentSession withoutData = engine.addTorrent(torrentBytes).session();
+        awaitState(withoutData, TorrentState.DOWNLOADING);
+        assertEquals(0, withoutData.completedAtEpochMillis());
+        withoutData.stop();
+    }
+
     @Test
     void removeTorrentWithDeleteDataDeletesEverything(@TempDir Path tempDir) throws IOException {
         String announceUrl = startFakeTrackerServer();
