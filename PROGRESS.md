@@ -6,6 +6,19 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**The Inbox tells you when something you added never arrived (2026-12-29, released as
+0.14.0).** The attention list's third slice ([[0116-added-and-never-arrived]]).
+- A magnet link that gave up, or a watch-folder file that could not be added, is an item in
+  the Inbox: counted with the problems, and dismissible, one at a time or all at once. It goes
+  on its own after 7 days, or when the same magnet is added again.
+- A watch-folder failure has its own event type and reads "Watch folder file not added" in
+  Activity, instead of a generic error.
+- A finished item says "Starting." in the moments between the file check and seeding
+  ([[0115-attention-list-second-slice]]).
+- The frontend uses Angular 22's default `fetch` HTTP backend; `withXhr()` is gone
+  ([[0114-angular-22]]).
+- Still to check by hand on a running instance: see `TODO.md`.
+
 **Finished notices, tidied after the first real one (2026-12-29, released as 0.13.2).**
 ([[0115-attention-list-second-slice]], "After 0.13.1".)
 - A finished item shows the full path to its files, not one relative to the app's working
