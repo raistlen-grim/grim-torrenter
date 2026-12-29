@@ -6,6 +6,15 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**Finished notices, tidied after the first real one (2026-12-29, released as 0.13.2).**
+([[0115-attention-list-second-slice]], "After 0.13.1".)
+- A finished item shows the full path to its files, not one relative to the app's working
+  directory.
+- While a torrent's files are being checked (as after every restart) its finished item says
+  "Checking its files." instead of "Not seeding.".
+- Fixed: a dismissed notice for an old torrent seeding with no limit could come back after a
+  restart.
+
 **Fixes found on the deployed 0.13.0 (2026-12-29, released as 0.13.1).**
 - A torrent that was removed and re-added, and downloaded again, kept its old completion time
   and so raised no "Finished" item. A torrent with data still to fetch no longer keeps one;

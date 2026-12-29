@@ -293,8 +293,8 @@ Inbox with the same items already dismissed.
   finish, and it is listed; switch "Leave out downloads other apps asked for" on in Settings,
   Inbox and it goes within a couple of seconds; switch it off and it comes back.
 
-**After 0.13.1 (2026-12-29), from the first real notice on the deployment.** Written, not yet
-built or run.
+**After 0.13.1 (2026-12-29), from the first real notice on the deployment.** Builds and
+passes its tests; released as 0.13.2.
 
 - `path` is absolute. The engine can hold the content path relative to its working directory
   (`downloads/...` in the container), which says nothing to someone looking for the files.
