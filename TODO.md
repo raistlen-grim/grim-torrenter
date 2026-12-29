@@ -134,6 +134,10 @@ tracker never raise an item on their own; they appear as the reason inside one.
   carries stalled torrents (with how long, and the reason from `etaStatus`), missing files,
   watch-folder failures and long-waiting magnets, so any client gets the same list. Sent as a
   kind and fields, per the item above, not as text.
+- **Opening a page's address directly was a 404 on 0.12.0** (found 2026-12-29 on the
+  deployment; `design_docs/0068` addendum). Fixed in code for 0.13.0. Check on the deployed
+  image, since it needs the built frontend: open `/engine` directly, refresh on a torrent's
+  page, and confirm `/api/nope` still answers a JSON 404.
 - **Finished downloads in the Inbox: written 2026-12-29, see `design_docs/0115`** (all three
   steps; the notes below are the original ask, kept for the reasoning). Still to do:
   - Check step 2 by hand (it builds and passes its tests): a download finishing appears under

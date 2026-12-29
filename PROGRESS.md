@@ -21,6 +21,8 @@ released as 0.13.0).** The attention list's second slice ([[0115-attention-list-
   that another app added through the qBittorrent-compatible API out of the Inbox.
 - The README's gluetun example restarts GrimTorrenter when gluetun is restarted
   ([[0104-vpn-container-as-the-recommended-vpn-setup]]).
+- Fixed: opening a page's address directly, or refreshing on one, was a 404 since 0.12.0
+  ([[0068-spa-fallback-routing]], 2026-12-29 addendum).
 - Still to check by hand on a running instance: see `TODO.md`.
 
 **Framework upgrades and shutdown fixes (2026-12-29, released as 0.12.0).**

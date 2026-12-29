@@ -68,3 +68,39 @@ silently skipping a feature nothing local was exercising anyway.
   /index.html`) falls back for *any* unmatched GET, accepting that a genuinely mistyped asset
   path returns the app shell instead of a 404 as a known, harmless trade-off - not worth the
   extra logic to avoid.
+
+## Addendum (2026-12-29): the route runs first and decides from the path
+
+**What broke.** On 0.12.0, opening `/engine` (or any client-side route) directly answered
+`404 {"error":"HTTP 404 Not Found"}`, while navigating there inside the app worked. That body is
+this app's own `WebApplicationExceptionMapper`, so the REST layer was answering the unknown
+path itself and the request never reached a route registered `.last()`. 0.12.0 is the Quarkus 4
+upgrade ([[0113-quarkus-4-and-jackson-3]]), which listed "a page refresh on a client-side
+route" as something to check by hand; it was not checked. The exact change inside Quarkus was
+not confirmed (no migration note was found, and dependency sources are not read here), so the
+fix does not depend on it.
+
+**The change.** `SpaFallbackRoute` now registers with a very low order, so it runs before every
+other handler, and decides from the path alone (`servesAppShell()`):
+
+- `/api`, `/ws` and `/q` and anything below them are left alone, so an unknown API path is
+  still a 404;
+- `/` is left to the static handler, which already serves `index.html` there;
+- a path whose last segment contains a dot is treated as a file and left to the static handler;
+- every other GET gets the app shell.
+
+**This reverses "extension-sniffing" under Alternatives considered.** It was rejected as extra
+logic for no gain while a catch-all at the end worked. A route that runs first has to tell
+pages from files somehow, and no client-side route has a dot in its last segment. The side
+effect is the better behaviour: a missing asset is now a 404 instead of HTML.
+
+**Constraint this adds:** a client-side route must not end in a segment containing a dot, and a
+new top-level server path outside `/api`, `/ws` and `/q` must be added to `servesAppShell()`.
+
+**Stability:** unchanged. One string check per GET, no allocation, the same bytes held once.
+Still outside the JAX-RS authentication filter, as before, and it serves nothing but the fixed
+app shell.
+
+**Tests:** `SpaFallbackRouteTest` covers the decision. The route itself needs a built frontend
+on the classpath, so it is checked by hand: open `/engine` directly, refresh on a torrent's
+page, and confirm `/api/nope` is still a JSON 404.
