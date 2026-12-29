@@ -137,10 +137,11 @@ tracker never raise an item on their own; they appear as the reason inside one.
 - ~~**Opening a page's address directly was a 404 on 0.12.0**~~ (found 2026-12-29 on the
   deployment; `design_docs/0068` addendum). **Fixed for 0.13.0 and confirmed on a local image
   build (2026-12-29):** `/engine` opens directly. Worth one look at the deployed 0.13.0 too.
-- **"Added and never arrived" in the Inbox: written 2026-12-29, `design_docs/0116`.** Builds
-  and passes its tests. Check by hand: a file that is not a torrent, named `x.torrent`, dropped in the
-  watch folder raises an item; a magnet nobody has raises one when it gives up; Dismiss and
-  "Dismiss all" hold in a second browser and after a restart; adding the same magnet again
+- **"Added and never arrived" in the Inbox: released in 0.14.0, `design_docs/0116`.** Checked
+  on the deployment (2026-12-29): a magnet that gave up raised an item, read back from the
+  event log after the upgrade, and Dismiss removed it. Still to check by hand: a file that is
+  not a torrent, named `x.torrent`, dropped in the watch folder raises an item; "Dismiss all";
+  a dismissal holding in a second browser and after a restart; adding the same magnet again
   clears its item.
 - **A re-added torrent raised no "Finished" item, and no COMPLETED event was ever recorded**
   (found 2026-12-29 on the deployed 0.13.0; `design_docs/0064` and `0055` addenda). Fixed in
