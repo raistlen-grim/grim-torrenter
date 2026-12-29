@@ -4,109 +4,160 @@ Running list of ideas/requests to come back to later. Not commitments, not scope
 scheduled - just a place to jot something down before it's forgotten. Add items freely;
 nothing here gets acted on until it's explicitly picked up.
 
-## Beta readiness (2026-10-17)
+## Beta readiness (rewritten 2026-12-29 for the rebuilt UI, 0.14.0)
 
-What stands between the current test build (0.9.8) and calling it a beta. Gathered from items
-already tagged pre/post-release elsewhere in this file and from manual checks deferred to a full
-regression pass. Items explicitly marked post-beta (automatic port mapping, BEP 55 hole punching)
-are not listed here.
+What stands between the current build and calling it a beta: things that are built and
+unit-tested but have never been seen working in a browser. This is the one place for hand
+checks; other sections of this file point here instead of keeping their own. Items marked
+post-beta elsewhere (automatic port mapping, BEP 55 hole punching) are not listed.
 
-**Done:**
-- ~~Peer id client code not already used by another client~~ - changed `GT` to `GM`, see
-  `design_docs/0084`.
+The first version of this list (2026-10-17) was written against the PrimeNG UI. It was rewritten
+after the rebuild (`design_docs/0108`): checks that were already confirmed are gone, checks of
+backend behaviour are restated for the new pages, and checks of things the new UI does not have
+are listed under "Dropped" at the end.
 
-**Regression pass - built and unit-tested, never verified in a browser:**
-- Failed-first-announce auto-retry (`design_docs/0036`'s 2026-09-20 addendum): a bad proxy with the
-  block switch on plus a restart, then fix the proxy and watch torrents leave ERROR; backoff with
-  no settings change; pause cancels the retry.
-- SOCKS5 proxy (`design_docs/0079`): not yet tried against a real proxy.
-- Authentication (`design_docs/0061`): ~~WebSocket with auth on and a logged-in browser~~ -
-  confirmed 2026-10-17 (live updates with auth on, and a password change in one browser sending
-  the other to the login page). Still to see in a browser: the frontend not offering a stale
-  token while auth is off (log in, switch auth off, reload - live updates must keep working).
-- Restyle task 9 copy pass (`design_docs/0032`).
-- qBittorrent-compatible API (`design_docs/0107`, slice 5), following the README's "Using it with
-  Sonarr, Radarr or Scryer" steps against real instances:
-  - Sonarr and Radarr in API Key mode: Test passes (the category is created), a grab arrives under
-    its category with the indexer's limits, progress shows, the import works through the path
-    mapping, and Remove Completed removes it once stopped at its limit.
+Tick a line by striking it through with the date, as before.
+
+### On the deployment, as it runs
+
+**Inbox** (`design_docs/0110`, `0115`, `0116`)
+- A download that finishes shows under "Finished", and as "Finished downloading" in Activity.
+  Seen once for the Inbox (0.13.1); not yet for Activity, and not for a torrent that was
+  removed and added again.
+- While a finished torrent is being checked or started, its notice reads "Checking its files."
+  or "Starting.", not "Not seeding.".
+- Keep seeding with no limit: the notice goes, and the torrent's page shows no ratio or time
+  limit.
+- Dismiss one finished notice, and "Dismiss all": both hold in a second browser and after a
+  restart of the container.
+- With two or more failed adds, "Dismiss all N that could not be added" clears them and holds
+  in a second browser and after a restart.
+- Add again a magnet that has a "could not be added" item: the item goes by itself.
+- Watch folder on, a file that is not a torrent named `x.torrent` dropped in: an item appears,
+  and "See it in Activity" shows "Watch folder file not added".
+- Settings, Inbox, "Leave out downloads other apps asked for": with a torrent added through the
+  qBittorrent-compatible API, switching it on hides that torrent's finished notice and
+  switching it off shows it again.
+- The two counts beside "Inbox" (amber for problems, grey for finished) match the page, on a
+  wide screen and in the phone bottom bar.
+
+**Opening a page directly** (`design_docs/0068` addendum)
+- Reload the browser on `/library`, on a torrent's page and on `/settings`: each comes back to
+  the same page. (`/engine` confirmed on 0.13.0.)
+
+**Add page** (`design_docs/0108` stage 5; also the first use of Angular's `fetch` backend,
+`design_docs/0114`)
+- Choose files with one `.torrent`: it appears under "Ready to add" and is added.
+- Drop several `.torrent` files anywhere on the page; "Leave out" removes one before adding.
+- Several magnet links, one per line, added at once.
+- A torrent or magnet already in the library is reported as "already in your library", not as
+  an error.
+- A file that is not a torrent, and a malformed magnet line, each show the server's message and
+  the rest are still added.
+- A label chosen on the page is on the torrent afterwards.
+- A magnet that gives up in the background shows one toast, and not again after moving to
+  another page and back.
+- A magnet with trackers resolves; so does one without. While waiting it reads "Waiting for a
+  peer to send the torrent details."
+
+**Library and a torrent's page**
+- A torrent added with a dead tracker reads "Starting." at once, then "Stopped: ..." when the
+  announce times out; Pause while it is starting leaves it paused (`design_docs/0098`).
+- Pause and Resume on a torrent's page change the sentence at once, with no wait for the next
+  update (`design_docs/0097`).
+- Select several in the Library: Pause, Resume, Labels (including "(some)") and Remove… each
+  act on all of them.
+- The same torrent open in two tabs, "Remove and delete the files…" left open in one, removed
+  in the other, then confirmed in the first: no error (`design_docs/0094`).
+- Sentences while downloading match what is happening: "Looking for peers.", "Waiting for
+  peers to start sending.", "Can't finish yet. N pieces are not held by any connected peer.",
+  "Stalled. Nothing has arrived in the last minute.", and a time left when data is arriving
+  (`design_docs/0102`).
+- Rates show as soon as a page loads and agree between two tabs, and between the header, the
+  Library row's sentence and the torrent's page. A paused torrent's rates drop to zero at once.
+- Files and peers of a large torrent show the right progress; per-peer speeds are there on the
+  first load (`design_docs/0099`, `0102`).
+- The pieces strip in a narrow window: the last row's cells are the same size as the others.
+- Speed on a torrent's page: "Last minute" and "Last hour" both draw.
+
+**Speed limits** (`design_docs/0102`)
+- A low global download limit: a downloading torrent's sentence ends "At its download limit.",
+  its page shows "Download limit ... From the global limit, holding it back now", and the
+  Engine page's Down tile reads "At the limit of ..., from the global limit".
+- The same with a limit set on the torrent ("this torrent's own limit") and with the set-hours
+  schedule ("the off-hours schedule").
+
+**Engine page**
+- Throughput: "Last minute", "Last 2 hours" and "Last 7 days" all draw, with limit lines when a
+  limit is set. Pointing at the chart shows one interval's time and rates; so does Tab to the
+  chart and the arrow keys, Home and End. "Show as a table" lists the same figures.
+- After a restart of the container, "Last 7 days" keeps its history and shows the downtime as
+  a gap.
+- Storage checks and free space match the mounted directories (`design_docs/0100`).
+- Both themes, on this page and on a torrent's page: nothing unreadable.
+
+**Live updates and sessions** (`design_docs/0100`, `0061`)
+- Two browsers at once both update; closing one does not stop the other.
+- Log in, switch authentication off in Settings, reload: live updates keep working (the browser
+  must not offer its old token).
+- With authentication on: a wrong password on the login page shows the error; a session that
+  has ended sends the next request to the login page. Both now go through `fetch`.
+
+**After a restart of the container**
+- A mix of running, paused and labelled torrents, with file priorities and limits set, all come
+  back as they were (`design_docs/0099`).
+- The lifetime ratio on the Engine page and a torrent's ratio are unchanged (`design_docs/0064`).
+
+**gluetun** (`design_docs/0104`; background under "Deployed instance" below)
+- `docker compose restart gluetun`: GrimTorrenter is restarted too and trackers answer again.
+  While it is cut off for ten minutes or more, "The engine is cut off" shows in the Inbox, and
+  it clears by itself.
+- `docker restart gluetun` (expected not to be covered), and the automatic updater replacing
+  gluetun (not known). These two decide whether a watchdog or an exit-when-cut-off is needed.
+
+### Needs something set up first
+
+- **Failed first announce retries by itself** (`design_docs/0036`, 2026-09-20 addendum): a bad
+  proxy with "block without the proxy" on, then a restart; fix the proxy and the torrents leave
+  "Stopped: ..." without being touched. Pausing one cancels its retry.
+- **SOCKS5 proxy** (`design_docs/0079`): never tried against a real proxy.
+- **Behind a reverse proxy** (`design_docs/0093`): live updates connect, or setting
+  `GRIMTORRENTER_ALLOWED_ORIGINS` makes them.
+- **Sonarr, Radarr and Scryer** (`design_docs/0107`, slice 5), following the README's steps
+  against real instances:
+  - Sonarr and Radarr in API Key mode: Test passes (the category is created), a grab arrives
+    under its category with the indexer's limits, progress shows, the import works through the
+    path mapping, and Remove Completed removes it once stopped at its limit.
   - Sonarr in username/password mode (any username, the key as the password).
-  - Scryer: Test, a grab, stop/start, post-import category and `scryer:imported` tag. Note how
-    often it sends `http(s)` `.torrent` URLs (refused for now): that decides whether a server-side
-    fetch gets its own design doc.
-  - A magnet grab shows as queued while its metadata arrives and keeps its category.
+  - Scryer: Test, a grab, stop/start, the post-import category and the `scryer:imported` tag.
+    Note how often it sends `http(s)` `.torrent` URLs (refused for now): that decides whether a
+    server-side fetch gets its own design doc.
+  - A magnet grab shows as queued while its details arrive and keeps its category.
 
-**Regression pass - from the pre-release code reviews (`code_review/01-03`, 2026-10-17):**
-- ~~Restart the container with the app open: header, footer and an open detail panel recover
-  without a reload (`design_docs/0095`).~~ Confirmed 2026-10-18.
-- ~~Log out (header button) lands on the login page; the server log shows no repeated handshake
-  rejections (`design_docs/0095`/`0096`).~~ Confirmed 2026-10-18.
-- ~~Log out in one browser: a second logged-in browser goes to the login page within ~2 s and
-  stops reconnecting (`design_docs/0096`).~~ Confirmed 2026-10-18.
-- ~~A wrong current password on Security settings shows the error and stays logged in
-  (`design_docs/0095`).~~ Confirmed 2026-10-18.
-- ~~Settings: leaving with unsaved edits asks first; an unsaved theme preview reverts; a rate cap
-  switched on at 0 disables Save (`design_docs/0096`).~~ Confirmed 2026-10-18.
-- ~~Pasting `magnet:?xt=urn:btih:<40 hex>&dn=50%` shows "50%" and the list keeps updating.~~
-  Confirmed 2026-10-18.
-- Remove the same torrent from two tabs: the second shows no error (`design_docs/0094`). Easiest
-  via "Remove and delete files…" left open in one tab.
-- Behind a reverse proxy: live updates connect, or `GRIMTORRENTER_ALLOWED_ORIGINS` fixes it
-  (`design_docs/0093`).
-- Engine clean-up (`design_docs/0099`), which touched every per-torrent marker and the magnet fetch:
-  - Restart with a mix of running, paused and labelled torrents that have file priorities and
-    limits set: all come back as they were.
-  - A magnet resolves, both one with trackers and a trackerless one.
-  - The Files tab and peer list of a large torrent still show the right progress.
-- App clean-up (`design_docs/0100`), which moved WebSocket push into a shared bean and the
-  directories into one place:
-  - Live updates still arrive in two browsers at once, and closing one tab doesn't stop the other.
-  - Logging out in one browser still ends the other's live updates within ~2 s.
-  - Health page storage checks and free space match the mounted directories.
-  - A bad `.torrent` upload and a malformed magnet still show the 400 message.
-- Frontend clean-up (`design_docs/0101`), which moved the add control's logic and both torrent
-  menus:
-  - Add: paste anywhere, drop a `.torrent`, Add file…, a duplicate magnet's "Show existing", and
-    several magnets at once. The placeholder row appears and clears.
-  - A magnet that fails in the background still toasts once, and not again after leaving the
-    list and coming back.
-  - The details panel's "⋯" menu has Torrent limits… and Labels…, and both dialogs open from it.
-    Remove from the panel closes it.
-  - Pause all/Resume all: rows show pending, and there's no info toast any more.
-  - Footer ratio matches the panel's after a server restart.
-- Esc clears the add field from anywhere on the list (`design_docs/0032`'s 2026-10-18 Esc
-  addendum): paste a magnet, click a row, press Esc - the field clears and the panel stays open;
-  Esc again closes the panel.
-- Server-side rates (`design_docs/0102`, stage 1 frontend): rates show at once on page load and
-  agree across two tabs; a paused torrent's rates drop to — straight away; the Down sparkline
-  still appears on hover; the header, footer and a row's speeds agree; the footer ratio matches;
-  the Peers tab shows per-peer speeds on its first poll; the ETA cell shows a time, or "No
-  peers"/"N unavailable"/"Waiting"/"Stalled" with a tooltip, and "—" when paused.
-- Transfer UI (`design_docs/0102`, stages 2-3):
-  - Set a low global download limit: the gauge appears after the row's Down rate, the panel's
-    Down fact, the header total and the Transfer page, with "Capped by the global limit, ...".
-    A per-torrent limit says "this torrent's limit"; the off-hours schedule says so too.
-  - Transfer page (sidebar, between Health and Events): 1 min / 2 h / 7 d switch, both lines,
-    limit lines, crosshair readout by mouse and by keyboard (Tab to the graph, arrows, Home/End),
-    "Show as table". Restart the container: the 7 d view keeps its history and shows the
-    downtime as a gap. Check both themes, and that the five-tab strip in the panel still fits.
-  - Details panel Speed tab: 1 min / 1 h, follows the torrent when switching rows.
+### Dropped with the old UI
 
-**To build for beta:**
-- ~~Server-side transfer rates, ETA with a reason, rate caps shown, and transfer history
-  (`design_docs/0102`)~~ - **Built (2026-10-19)**, all three stages; browser checks above.
+Checks from the 2026-10-17 list that have nothing to check any more. Say so if any of these
+should come back as a feature.
 
-**Open, decide whether it blocks beta:**
-- ~~Does a VPN container such as gluetun work as the alternative to `network_mode: host` behind a
-  host VPN (see "Working behind a VPN" below)?~~ **Done (2026-10-21):** yes, unmodified; the README
-  now leads with it (`design_docs/0104`).
-- ~~`.torrent` upload latency - the add request waits on the initial tracker announce~~ -
-  **Done (2026-10-17):** add and resume start in the background and show a new Starting state
-  (`design_docs/0098`). Check in a browser: add a torrent with a dead tracker - it shows Starting
-  at once, then Error once the announce times out; pausing while Starting stays paused.
-- ~~Row action (Pause/Resume/Remove) state lagging up to ~2s behind its spinner clearing~~ -
-  **Done (2026-10-17):** pause/resume return the torrent and the UI applies it at once
-  (`design_docs/0097`). Remove already dropped the row locally.
+- The restyle copy pass (`design_docs/0032`, task 9): those screens are gone.
+- Pasting a magnet anywhere on the list, the placeholder row, and Esc clearing the add field:
+  adding is its own page now.
+- A duplicate magnet's "Show existing" link: the Add page says "already in your library"
+  instead.
+- The details panel, its "⋯" menu and its tab strip: a torrent has its own page.
+- "Pause all" and "Resume all": replaced by selecting rows in the Library.
+- The footer's totals and ratio: the header carries the rates, the Engine page the ratio.
+- The Down sparkline on hovering a row, and the gauge beside a capped rate: the sentence and
+  the torrent's page say it in words.
+- The Transfer page as its own place: its chart is on the Engine page.
+
+### Decided, or built, since the first list
+
+- Peer id client code changed from `GT` to `GM` (`design_docs/0084`).
+- Server-side rates, ETA with a reason, limits shown and transfer history (`design_docs/0102`).
+- gluetun works unmodified as the alternative to `network_mode: host` (`design_docs/0104`).
+- Add and resume start in the background, with a Starting state (`design_docs/0098`).
+- Pause and resume return the torrent, so the UI applies it at once (`design_docs/0097`).
 
 ## UI rebuild: backend support for a server-decided "needs attention" list (2026-12-28)
 
@@ -136,27 +187,21 @@ tracker never raise an item on their own; they appear as the reason inside one.
   kind and fields, per the item above, not as text.
 - ~~**Opening a page's address directly was a 404 on 0.12.0**~~ (found 2026-12-29 on the
   deployment; `design_docs/0068` addendum). **Fixed for 0.13.0 and confirmed on a local image
-  build (2026-12-29):** `/engine` opens directly. Worth one look at the deployed 0.13.0 too.
+  build (2026-12-29):** `/engine` opens directly, and on the deployed 0.13.0.
 - **"Added and never arrived" in the Inbox: released in 0.14.0, `design_docs/0116`.** Checked
   on the deployment (2026-12-29): a magnet that gave up raised an item, read back from the
-  event log after the upgrade, and Dismiss removed it. Still to check by hand: a file that is
-  not a torrent, named `x.torrent`, dropped in the watch folder raises an item; "Dismiss all";
-  a dismissal holding in a second browser and after a restart; adding the same magnet again
-  clears its item.
+  event log after the upgrade, and Dismiss removed it. The remaining hand checks are under
+  "Beta readiness", Inbox.
 - **A re-added torrent raised no "Finished" item, and no COMPLETED event was ever recorded**
   (found 2026-12-29 on the deployed 0.13.0; `design_docs/0064` and `0055` addenda). Fixed in
-  0.13.1; builds and passes its tests. Check on a running instance: a download that finishes
-  shows under "Finished" in the Inbox and as "Completed" in Activity, including one that was
-  removed and re-added.
+  0.13.1, and a finished download has since shown in the Inbox on the deployment. The
+  Activity entry and the removed-and-added-again case are under "Beta readiness", Inbox.
 - **Finished downloads in the Inbox: written 2026-12-29, see `design_docs/0115`** (all three
   steps; the notes below are the original ask, kept for the reasoning). Still to do:
-  - Step 2, checked on the deployment (2026-12-29, 0.13.2): a download finishing appears
-    under "Finished"; Stop seeding; Remove, keep the files (the item goes with the torrent).
-    Still to check by hand: Dismiss and "Dismiss all" holding across a second browser and a
-    restart; Keep seeding with no limit.
-  - Check step 3 by hand (it builds and passes its tests): with a torrent added through the
-    qBittorrent-compatible API, the setting "Leave out downloads other apps asked for" hides
-    its notice, and switching it off shows it again.
+  - Checked on the deployment (2026-12-29, 0.13.2): a download finishing appears under
+    "Finished"; Stop seeding; Remove, keep the files (the item goes with the torrent). The
+    remaining hand checks, for step 2 and for step 3's setting, are under "Beta readiness",
+    Inbox.
   - A torrent added already complete also gets a "Finished" item, because the engine keeps
     nothing that tells it from a real download. Decide after using it whether that needs a
     persisted "downloaded here" figure.
@@ -237,9 +282,8 @@ tracker never raise an item on their own; they appear as the reason inside one.
 Upgraded (`design_docs/0114`). Two things were left as they were:
 
 - ~~`provideHttpClient(withXhr(), ...)`~~ **Removed 2026-12-29** (`design_docs/0114`); the app
-  now uses Angular 22's default `fetch` backend. Check in a browser on the built image: login
-  and a wrong password, being sent to the login page when a session expires (401), adding a
-  `.torrent` file, and adding a magnet.
+  now uses Angular 22's default `fetch` backend. The browser checks (login, a wrong password,
+  an ended session, adding a file and a magnet) are under "Beta readiness".
 - `vitest` 5. `@angular/build` 22 accepts it; Dependabot is no longer told to ignore it.
 
 ## UI rebuild: left over (2026-12-28)
@@ -724,7 +768,8 @@ To record the next time it happens, before restarting anything:
 - `docker exec` into the container and resolve a name; note gluetun's own log around that time.
 - Does it clear without a restart, and after how long?
 
-**Compose file fix (2026-12-29): first level done in the README, not yet tested.**
+**Compose file fix (2026-12-29): first level done in the README, not yet tested.** The tests
+below are also listed, in short, under "Beta readiness", gluetun.
 - Done: `restart: true` on GrimTorrenter's `depends_on: gluetun` in the README example, the
   note under it rewritten, and `design_docs/0104` revised. Needs Docker Compose 2.17+.
 - Done on the deployment (2026-12-29): `restart: true` added, plus `healthcheck: start_period:
