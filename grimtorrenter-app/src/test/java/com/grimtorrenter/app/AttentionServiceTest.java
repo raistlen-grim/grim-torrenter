@@ -386,4 +386,19 @@ class AttentionServiceTest {
         assertTrue(items.get(0).checking());
         assertFalse(items.get(0).seeding());
     }
+
+    /** The few seconds after the check, while trackers are contacted: the same, as "starting". */
+    @Test
+    void aFinishedTorrentThatIsStartingSaysSoAndKeepsItsPlace() {
+        List<TorrentFacts> torrents = List.of(
+                completed("old-unlimited", TorrentState.STARTING, NOW - 8 * DAY, null, null),
+                completed("recent", TorrentState.STARTING, NOW - 10, 2.0, null));
+
+        List<Item> items = AttentionService.evaluate(torrents, HEALTHY, null, NOTHING_SEEN, NOW);
+
+        assertEquals(List.of("FINISHED:recent", "FINISHED:old-unlimited"), ids(items));
+        assertTrue(items.get(0).starting());
+        assertFalse(items.get(0).checking());
+        assertFalse(items.get(0).seeding());
+    }
 }

@@ -38,6 +38,8 @@ export interface AttentionItem {
   seeding: boolean;
   /** FINISHED only: its files are being checked now, so whether it will seed isn't known yet. */
   checking: boolean;
+  /** FINISHED only: it has been started and is contacting trackers, moments before it seeds. */
+  starting: boolean;
   /** FINISHED only: the ratio it will stop at, its own or the global default; null for none. */
   seedRatioLimit: number | null;
   /** FINISHED only: how long it will seed for; null for no limit. */

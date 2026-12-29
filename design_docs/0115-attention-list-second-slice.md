@@ -306,6 +306,11 @@ passes its tests; released as 0.13.2.
   length of the check after every restart; and if it had been dismissed, the pruning pass could
   forget the dismissal in that window, so the notice came back afterwards.
 
+**After 0.13.2 (2026-12-29).** Written, not yet built or run. `starting` on a `FINISHED` item,
+for the few seconds between the check and seeding while trackers are contacted (the STARTING
+state): the client says "Starting." instead of "Not seeding.", and it counts with seeding and
+checking for the "no limit never expires" rule.
+
 **Not verifiable by a unit test:** the real thing. To see it, cut the container's network
 (restart gluetun without restarting GrimTorrenter) and wait ten minutes; the Inbox should show
 "GrimTorrenter can't reach the network" with the restart advice.

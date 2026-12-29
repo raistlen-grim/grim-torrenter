@@ -47,6 +47,9 @@ function seedingSentence(item: AttentionItem): string {
     // true and misleading.
     return 'Checking its files.';
   }
+  if (item.starting) {
+    return 'Starting.';
+  }
   if (!item.seeding) {
     return 'Not seeding.';
   }

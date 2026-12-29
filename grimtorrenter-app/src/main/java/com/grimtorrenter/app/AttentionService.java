@@ -371,12 +371,14 @@ public class AttentionService {
             // one that was seeding with no limit will be again in a moment. Dropping it
             // meanwhile would also let the pruning pass forget that it had been dismissed.
             boolean checking = torrent.state() == TorrentState.VERIFYING;
+            // The few seconds between the check and seeding, for the same reason.
+            boolean starting = torrent.state() == TorrentState.STARTING;
             boolean recent = nowMillis - completion.completedAtEpochMillis() <= NOTICE_RETENTION_MILLIS;
-            if (!recent && !((seeding || checking) && completion.unlimited())) {
+            if (!recent && !((seeding || checking || starting) && completion.unlimited())) {
                 continue;
             }
             finished.add(Item.finished(torrent.infoHash(), torrent.name(), completion.completedAtEpochMillis(),
-                    seeding, checking, completion.seedRatioLimit(), completion.seedTimeLimitMinutes(),
+                    seeding, checking, starting, completion.seedRatioLimit(), completion.seedTimeLimitMinutes(),
                     completion.uploadedBytes(), completion.path()));
         }
         finished.sort(Comparator.comparingLong(Item::sinceEpochMillis).reversed());

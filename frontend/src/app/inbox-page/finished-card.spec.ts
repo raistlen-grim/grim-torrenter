@@ -23,6 +23,7 @@ function item(fields: Partial<AttentionItem>): AttentionItem {
     namesNotResolving: false,
     seeding: true,
     checking: false,
+    starting: false,
     seedRatioLimit: null,
     seedTimeLimitMinutes: null,
     uploadedBytes: 3 * 1024 * 1024,
@@ -79,6 +80,14 @@ describe('finishedCard', () => {
 
     expect(card.seeding).toBe('Checking its files.');
     expect(card.unlimited).toBe(false);
+    expect(card.canStopSeeding).toBe(false);
+    expect(card.canKeepSeeding).toBe(false);
+  });
+
+  it('says a torrent is starting instead of "not seeding", and offers no seeding action', () => {
+    const card = finishedCard(item({ seeding: false, starting: true, seedRatioLimit: 2 }), NOW);
+
+    expect(card.seeding).toBe('Starting.');
     expect(card.canStopSeeding).toBe(false);
     expect(card.canKeepSeeding).toBe(false);
   });

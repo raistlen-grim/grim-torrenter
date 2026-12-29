@@ -24,6 +24,7 @@ function item(fields: Partial<AttentionItem>): AttentionItem {
     namesNotResolving: false,
     seeding: false,
     checking: false,
+    starting: false,
     seedRatioLimit: null,
     seedTimeLimitMinutes: null,
     uploadedBytes: 0,
