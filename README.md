@@ -7,6 +7,12 @@ BitTorrent protocol is implemented directly in Java rather than wrapping an exis
 > [Known limitations](#known-limitations) before reporting a bug, and don't rely on it as your
 > only copy of anything. Stored settings and state may not carry over between test builds.
 
+**Contents:** [Quick start](#quick-start) · [Using it](#using-it) ·
+[Fitting it to your setup](#fitting-it-to-your-setup) (permissions, VPN, internet) ·
+[Sonarr, Radarr or Scryer](#using-it-with-sonarr-radarr-or-scryer) ·
+[Known limitations](#known-limitations) · [Reporting a problem](#reporting-a-problem) ·
+[Upgrading](#upgrading) · [Development](#development)
+
 ## What it does
 
 - Add torrents by `.torrent` file, magnet link, drag and drop, or a watched folder.
@@ -85,7 +91,8 @@ then start it:
 docker compose up -d
 ```
 
-Either way, open <http://localhost:8080>.
+Either way, open <http://localhost:8080>. From another device, use this machine's address in
+place of `localhost`. The first page you see is the Inbox, which will say "Nothing needs you."
 
 ### What to change
 
@@ -100,7 +107,7 @@ are the same in each.
 | `data/watch` | You want to use the watch folder. | A `.torrent` or `.magnet` file dropped here is added automatically, once the watch folder is switched on in Settings. |
 | `8080:8080` | Port 8080 is already in use on your machine. | Where the web UI is reached. Change only the first number: `8087:8080` puts it on <http://localhost:8087>. |
 | `6881`, all five | Your network throttles 6881, or the port is taken. | The BitTorrent port. `GRIMTORRENTER_LISTEN_PORT` is the port the app tells other peers to connect to, and the two `6881:6881` port mappings are what lets them in, so every one of the five must be the same number. |
-| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.9.0`), stays put until you change it. |
+| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.14.0`), stays put until you change it. |
 
 If you cloned the repository instead, its `docker-compose.yml` is the Compose example with each
 of these values read from a `.env` file; `.env.example` lists them.
@@ -109,7 +116,7 @@ of these values read from a `.env` file; `.env.example` lists them.
 
 1. **Open the Engine page.** It checks that the folders are writable, shows whether
    any incoming connection has been received, and tells you which build is running. Anything
-   marked *Failed* comes with the fix.
+   marked *Not working* comes with the fix.
 2. **Forward the BitTorrent port** on your router to this machine, TCP and UDP. Without it you
    can still download, but fewer peers can reach you. Some networks throttle port 6881; if DHT
    stays empty, try another port. If this machine's traffic goes through a VPN, forwarding the
@@ -117,6 +124,128 @@ of these values read from a `.env` file; `.env.example` lists them.
 3. **Set a password before exposing it beyond your own network.** Settings → Security: set a
    password, then turn on *Require a password*. It is off by default, and while it is off anyone
    who can reach the page has full control.
+4. **Add something.** Press **Add torrent**; see [Using it](#using-it) for the rest.
+
+## Using it
+
+The app has six places. On a wide screen they are across the top; on a phone, Inbox, Library and
+Engine are in the bar at the bottom, with Activity, Settings and *Log out* behind **More**. The
+current download and upload speeds are always in the header, next to **Add torrent**.
+
+| Place | What it is for |
+|---|---|
+| **Inbox** | The home page: what needs you, and what has finished. |
+| **Library** | Every torrent, one line each. |
+| **Add torrent** | Add `.torrent` files and magnet links. |
+| **Engine** | Whether the app itself is healthy, and how busy it is. |
+| **Activity** | A log of what has happened. |
+| **Settings** | Everything you can change. |
+
+### Adding a torrent
+
+Press **Add torrent**. Drop `.torrent` files anywhere on that page or use *Choose files*, and
+paste magnet links into the box, one per line. You can mix both and add as many as you like at
+once. Everything you have lined up is listed under *Ready to add*, where *Leave out* removes a
+file again. If you have made any labels, you can pick one to put on everything you are adding.
+
+Something already in your library is reported as such, not added twice. A magnet link has
+no name or size until a peer sends the torrent's details; until then it reads "Waiting for a peer
+to send the torrent details."
+
+You can also switch on the watch folder (Settings → Watch folder) and drop `.torrent` or
+`.magnet` files into `data/watch`.
+
+### The Inbox
+
+The Inbox opens first, and when all is well it says "Nothing needs you." It lists two kinds of
+thing, and **Inbox** in the menu shows a count for each.
+
+**Things that need you.** Each says what is wrong and offers the buttons that fit:
+
+- a torrent stopped by an error, or with files missing from disk;
+- a download that has got nowhere for 30 minutes, with the reason (no peers, nobody has the
+  pieces you still need, peers connected but nothing arriving);
+- the app can't reach the network at all, which is what a dropped VPN looks like;
+- one of the Engine page's checks is not working, such as a folder it can't write to;
+- a magnet link or a watch folder file that could not be added.
+
+Most of these clear by themselves once the problem is gone. One about something that is over,
+such as a magnet link that could not be added, has a *Dismiss* button instead. A single tracker
+failing is normal and never appears here; you can see it on the torrent's page.
+
+**Finished.** Each download that completes is listed with where its files are and what happens
+next: "Seeding until it reaches ratio 2.", "Seeding with no limit, until you stop it.", and so
+on. From there you can *Stop seeding*, *Keep seeding with no limit*, *Open the torrent*, *Remove, keep
+the files*, or *Dismiss* the notice. A notice goes by itself after 7 days, except for a torrent
+still seeding with no limit, which stays until you deal with it. That is deliberate: it is what
+stops a torrent uploading for weeks without you noticing.
+
+If Sonarr, Radarr or a similar app adds your downloads and removes them itself, Settings →
+Inbox can leave those out of the finished list.
+
+### The Library
+
+One line per torrent, with a sentence saying what it is doing: "Downloading at 2.1 MB/s from 14
+peers. 6 minutes left.", "Seeding. Nobody is downloading it right now.", "Paused at 40%." A
+sentence in the warning colour means the torrent is not getting anywhere.
+
+Search by name or label, sort, and narrow the list by state (*Errors*, *Downloading*, *Seeding*,
+*Paused*) or by label. Tick one or more torrents, or *Select all shown*, and a bar appears with
+*Pause*, *Resume*, *Labels* and *Remove…* for all of them. Press a torrent to open its page.
+
+### A torrent's page
+
+At the top: the same sentence, **Pause** or **Resume**, *Look for more peers*, and a **More**
+menu with *Copy magnet link*, *Check the files again*, *Remove, keep the files* and *Remove and
+delete the files…*. *Add a label* or *Change labels* sits under the name, and is also where you
+make a new label.
+
+Below that:
+
+- **Progress and figures**: speeds, a strip showing which pieces have arrived, size, ratio and
+  the limits in force.
+- **Speed**: a graph over the last minute or the last hour.
+- **Where peers come from**: each tracker with its status, plus DHT and the other sources.
+- **Files**: each file with its progress and a priority: *High*, *Normal*, *Low* or *Skip*.
+  *Skip* means the file is not downloaded.
+- **Peers**: who you are connected to.
+- **Limits for this torrent**: its own speed limits, connection count, and when to stop
+  seeding. Each can follow the setting for all torrents, have its own value, or have no limit.
+
+### The Engine page
+
+The heading sums it up in one sentence. Under it are live figures (speeds and any limit on
+them, free disk space, lifetime ratio), a throughput graph for the last minute, 2 hours or 7
+days, and every health check with its state: *Healthy*, *Worth a look*, *Not working* or *Off*.
+A check that is not working says how to fix it. This is the page to look at when something
+seems wrong, and the one to screenshot for a bug report.
+
+### Activity
+
+What has happened, newest first, grouped by day: torrents added, finished and removed, seeding
+limits reached, errors, trackers that stopped answering, magnet links that gave up. Settings →
+Activity sets how long it is kept.
+
+### Settings
+
+Nothing changes until you press **Save**. Most settings then apply at once, and the ones that
+need a restart say so.
+
+| Group | What is in it |
+|---|---|
+| Appearance | Light or dark theme, or follow the system. |
+| Speed limits | Download and upload limits, and different limits between two times each day. |
+| Seeding | Stop seeding at a ratio, after a time, or both. Applies to every torrent that has no limit of its own. |
+| Network | Incoming connections, encryption, connections per torrent, DHT, local discovery, µTP. |
+| Proxy | A SOCKS5 proxy. |
+| Blocklist | A list of IP ranges never to connect to, from a file or a web address. |
+| Watch folder | Add files dropped into the watch folder. |
+| Magnet links | How long to keep trying to fetch a magnet link's details. |
+| Inbox | Leave downloads added by other apps out of the finished list. |
+| Activity | How long the activity log is kept. |
+| Security | The password, how long a login lasts, and API keys. |
+
+## Fitting it to your setup
 
 ### Folder permissions
 
@@ -319,7 +448,7 @@ If imports fail with "path does not exist", this is the cause.
 ### How it behaves
 
 - **Categories and tags are labels.** A torrent's first label is its category, and the app's tags
-  are its other labels. You can see, filter and rename them in the UI like any label. Removing a
+  are its other labels. You can see them and filter by them in the UI like any label. Removing a
   torrent's first label in the UI makes the next one its category, which can make the app lose
   track of it.
 - **Removing finished downloads.** With *Remove Completed* on, Sonarr and Radarr remove a
@@ -374,14 +503,14 @@ Please don't report these as bugs.
 - **Private trackers that whitelist clients will reject it.** It identifies itself honestly as
   GrimTorrenter, which no tracker knows yet.
 - **Pieces are requested in order**, not rarest-first.
-- **Adding and resuming wait for the tracker** and can take up to a minute when a tracker is
-  slow. Pausing is immediate.
-- **You can't choose files, labels or a location when adding**, and a torrent's data can't be
-  moved afterwards. Set file priorities from the Files tab once it's added.
+- **You can't choose files or a location when adding, or add a torrent paused**, and a
+  torrent's data can't be moved afterwards. Set file priorities under *Files* on the torrent's
+  page once it's added.
+- **Labels can't be renamed or deleted in the UI.** The REST API can do both.
 - **Deleting a torrent's files from the downloads folder doesn't remove the torrent.** After a
   restart or a recheck it shows an error saying the files are missing, and downloads nothing.
-  Remove it from the list, or use *Check the files again* to download the files again. A file deleted
-  while its torrent is running isn't noticed until then.
+  Remove the torrent, or use *Check the files again* on its page to download them again. A file
+  deleted while its torrent is running isn't noticed until then.
 - **With a SOCKS5 proxy, DHT, µTP, local discovery and incoming connections are switched off**
   by default, so nothing bypasses the proxy. Changing that needs a restart.
 - **No HTTPS.** See above.
