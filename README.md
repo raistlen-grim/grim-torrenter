@@ -197,8 +197,8 @@ Search by name or label, sort, and narrow the list by state (*Errors*, *Download
 
 At the top: the same sentence, **Pause** or **Resume**, *Look for more peers*, and a **More**
 menu with *Copy magnet link*, *Check the files again*, *Remove, keep the files* and *Remove and
-delete the files…*. *Add a label* or *Change labels* sits under the name, and is also where you
-make a new label.
+delete the files…*. *Add a label* or *Change labels* sits under the name. You can make a new
+label there; renaming and deleting labels is in Settings → Labels.
 
 Below that:
 
@@ -236,6 +236,7 @@ need a restart say so.
 | Appearance | Light or dark theme, or follow the system. |
 | Speed limits | Download and upload limits, and different limits between two times each day. |
 | Seeding | Stop seeding at a ratio, after a time, or both. Applies to every torrent that has no limit of its own. |
+| Labels | Make, rename and delete labels. Deleting one takes it off every torrent; the torrents stay. |
 | Network | Incoming connections, encryption, connections per torrent, DHT, local discovery, µTP. |
 | Proxy | A SOCKS5 proxy. |
 | Blocklist | A list of IP ranges never to connect to, from a file or a web address. |
@@ -448,9 +449,10 @@ If imports fail with "path does not exist", this is the cause.
 ### How it behaves
 
 - **Categories and tags are labels.** A torrent's first label is its category, and the app's tags
-  are its other labels. You can see them and filter by them in the UI like any label. Removing a
-  torrent's first label in the UI makes the next one its category, which can make the app lose
-  track of it.
+  are its other labels. You can see them and filter by them in the UI like any label. The apps
+  find a category by its name, so renaming or deleting one in Settings → Labels makes them lose
+  track of its downloads. So can removing a torrent's first label, which makes the next one
+  its category.
 - **Removing finished downloads.** With *Remove Completed* on, Sonarr and Radarr remove a
   torrent only once GrimTorrenter has stopped it at its seeding limit. The limit comes from the
   indexer if it sets one, otherwise from Settings → Seeding. With neither, nothing is ever
@@ -506,7 +508,6 @@ Please don't report these as bugs.
 - **You can't choose files or a location when adding, or add a torrent paused**, and a
   torrent's data can't be moved afterwards. Set file priorities under *Files* on the torrent's
   page once it's added.
-- **Labels can't be renamed or deleted in the UI.** The REST API can do both.
 - **Deleting a torrent's files from the downloads folder doesn't remove the torrent.** After a
   restart or a recheck it shows an error saying the files are missing, and downloads nothing.
   Remove the torrent, or use *Check the files again* on its page to download them again. A file

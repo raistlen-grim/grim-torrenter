@@ -42,6 +42,7 @@ export type GroupId =
   | 'appearance'
   | 'speed'
   | 'seeding'
+  | 'labels'
   | 'network'
   | 'proxy'
   | 'blocklist'
@@ -103,6 +104,13 @@ export const GROUPS: readonly Group[] = [
       { kind: 'optionalNumber', key: 'seedRatioLimit', enabledKey: 'seedRatioLimitEnabled', label: 'Stop at ratio', hint: 'Stop seeding once uploaded reaches this many times the download.', unit: 'times', min: 0.1, step: 0.1, fallback: 2 },
       { kind: 'optionalNumber', key: 'seedTimeLimitMinutes', enabledKey: 'seedTimeLimitEnabled', label: 'Stop after', hint: 'Stop seeding after this long, whatever the ratio.', unit: 'hours', min: 0.1, step: 0.5, scale: 60, fallback: 24 },
     ],
+  },
+  {
+    // No settings of its own: the label list is managed by LabelsExtras, which acts at once.
+    id: 'labels',
+    label: 'Labels',
+    hint: 'The labels you can put on torrents and filter the Library by. Changes here happen at once, separately from the Save button.',
+    fields: [],
   },
   {
     id: 'network',

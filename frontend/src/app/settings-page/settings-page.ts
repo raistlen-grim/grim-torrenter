@@ -12,6 +12,7 @@ import { ThemeService } from '../services/theme.service';
 import { HasUnsavedChanges } from '../services/unsaved-changes.guard';
 import { apiErrorMessage } from '../shared/api-error';
 import { BlocklistExtras } from './blocklist-extras';
+import { LabelsExtras } from './labels-extras';
 import { ProxyExtras } from './proxy-extras';
 import { SecurityExtras } from './security-extras';
 import {
@@ -46,6 +47,7 @@ import {
     HlmAlertDialogImports,
     HlmButton,
     HlmInput,
+    LabelsExtras,
     ProxyExtras,
     ReactiveFormsModule,
     SecurityExtras,

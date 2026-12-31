@@ -120,3 +120,29 @@ user:
 
 Still in-memory only, like every other filter here ([[0043-app-shell-and-filtering]]). No backend
 change, and none of this touches the label data model.
+
+## Addendum (2026-12-30): managing labels in the rebuilt UI
+
+The rebuild ([[0108-ui-rebuild-structure-identity-and-component-library]]) kept creating a label (on a torrent's page) and filtering by
+one, but dropped the old manage dialog, so a label could no longer be renamed or deleted without
+calling the API. Labels show as Library filters and in every label picker, so an unused one
+stays in the way for good.
+
+**Decision:** a "Labels" group in Settings (`settings-page/labels-extras.ts`) lists every label
+with how many torrents carry it, and offers Rename, Delete (behind a confirmation that repeats
+the count) and a New label field. It uses the existing endpoints unchanged; nothing on the
+server moves.
+
+- It is a Settings group with no fields of its own. Like the password and API keys panels, it
+  acts at once and says so, since the Save button there belongs to the settings form.
+- The per-label count is taken from the torrent list the browser already holds. It is shown for
+  information only; the cascade on delete stays the server's (above).
+- The panel warns that an app using the qBittorrent-compatible API ([[0107-qbittorrent-compatible-api]])
+  finds its category by name, so a rename or delete there makes it lose track. Not prevented:
+  the server cannot tell which labels an outside app relies on.
+
+**Thin frontend:** no new logic a second client would need; name rules and the duplicate check
+remain the registry's, and its message is what a failed create or rename shows.
+
+**Stability:** no stability implication. One request per action, no polling; the list arrives
+on the existing `labels` WebSocket message.

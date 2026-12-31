@@ -80,6 +80,13 @@ Tick a line by striking it through with the date, as before.
 - The pieces strip in a narrow window: the last row's cells are the same size as the others.
 - Speed on a torrent's page: "Last minute" and "Last hour" both draw.
 
+**Labels** (`design_docs/0077`, 2026-12-30 addendum; builds and passes its tests)
+- Settings, Labels: a rename shows at once in the Library's filters and on a torrent's page,
+  and in a second browser within a few seconds.
+- A name another label already has (in any capitals) is refused with the server's message.
+- Delete: the question repeats how many torrents carry it; afterwards the label is gone from
+  those torrents' pages and from the filters, and the torrents remain.
+
 **Speed limits** (`design_docs/0102`)
 - A low global download limit: a downloading torrent's sentence ends "At its download limit.",
   its page shows "Download limit ... From the global limit, holding it back now", and the
@@ -285,6 +292,61 @@ Upgraded (`design_docs/0114`). Two things were left as they were:
   now uses Angular 22's default `fetch` backend. The browser checks (login, a wrong password,
   an ended session, adding a file and a magnet) are under "Beta readiness".
 - `vitest` 5. `@angular/build` 22 accepts it; Dependabot is no longer told to ignore it.
+
+## Feature gap review (2026-12-30): to discuss
+
+From comparing what the engine implements, what the REST API offers, what the UI uses, and
+this file and `TECH_DEBT.md`. A code survey; nothing was run. Each is an item to talk through,
+not a commitment. Gaps already parked elsewhere in this file (IPv6, BitTorrent v2, automatic
+port mapping, HTTPS, queueing, RSS) are not repeated.
+
+**Looked at first:**
+- [ ] **Rarest-first piece selection.** Pieces are requested in index order, which loses
+  single-holder pieces and makes us a poor peer while downloading. **Accepted 2026-12-31 as
+  `design_docs/0117`** (no "download in order" setting, random first four pieces kept).
+  Being built in the doc's four steps:
+  - [ ] 1. `PieceAvailability` and its tests - written, waiting on a build.
+  - [ ] 2. `RarestFirstPieceSelectionStrategy`, the strategy interface change, `wantsAnyOf`.
+  - [ ] 3. Wiring in `TorrentSession` and the default strategy.
+  - [ ] 4. Two-peer session test.
+  - [ ] On release: delete "Pieces are requested in order, not rarest-first" from the README.
+- [ ] **Nothing tells you anything unless you open the app.** No outgoing notification
+  (webhook, ntfy, email) and no script run when a download finishes; both were one-liners
+  further down this file. A webhook posting the items the Inbox raises would reuse the
+  attention list (`design_docs/0110`). Needs a choice of channel before any design.
+- [ ] **Adding a torrent offers almost no choices.** The add request already takes a label and
+  "add stopped" (`design_docs/0107`, slice 1), but the Add page sends the label in a second
+  request and has no "add paused". Choosing files before it starts is not built, and needs
+  "add paused" first. See also "Options when adding a torrent" above.
+- [ ] **No limit on total connections.** Only the per-torrent limit was found, so connections
+  grow with the library. Confirm, then decide on a cap; a stability question
+  (`design_docs/0051`).
+
+**Everyday use:**
+- [ ] **One downloads folder.** No folder per label, and a torrent's data can't be moved
+  (`design_docs/0065` makes moving feasible). A folder per category is the common Sonarr and
+  Radarr setup.
+- [ ] **Trackers can't be edited**: no adding a tracker to a torrent, no removing a dead one.
+- [ ] **A torrent's page doesn't say where its files are.** The Inbox's finished notice shows
+  the path; the torrent's page was not found to.
+- [ ] **Bulk actions are short.** Library selection has Pause, Resume, Labels and Remove, but
+  not "Check the files again" or "Look for more peers".
+- [ ] **No web seeds** (BEP 19). Torrents relying on an HTTP source get nothing from it.
+- [ ] **Upload slots rotate; they don't reward peers who send to us.** Deliberate
+  (`design_docs/0025`), but it costs download speed in busy swarms. In `TECH_DEBT.md`.
+- [ ] **Smaller tracker gaps:** non-compact HTTP tracker responses are rejected, tracker tiers
+  aren't honoured, no scrape. The first two are in `TECH_DEBT.md`.
+
+**Operating it:**
+- [ ] **The REST API is undocumented.** The README calls it a feature; there is no OpenAPI
+  description or endpoint list.
+- [ ] **Disk space is only reported.** The Engine page checks free space, but adding a torrent
+  doesn't compare its size with what is free. What the engine does when the disk actually
+  fills has not been traced.
+- [ ] **No backup or export.** A torrent's `.torrent` file can't be downloaded back out, and
+  backing up or restoring the config folder is not documented.
+- [ ] **Not installable on a phone.** No web app manifest, so it can't be added to a home
+  screen as an app.
 
 ## UI rebuild: left over (2026-12-28)
 
