@@ -328,7 +328,7 @@ port mapping, HTTPS, queueing, RSS) are not repeated.
   - [x] A torrent's page shows "Files are in" with the path inside the container. Checked by
     the user on the deployed 0.15.1, 2026-12-31. The user then pointed out that a container
     path means nothing to them, which led to `design_docs/0118`.
-- [ ] **By hand: shown paths** (`design_docs/0118`, built 2026-12-31, not yet released).
+- [ ] **By hand: shown paths** (`design_docs/0118`, built 2026-12-31, released as 0.16.0).
   - [ ] With the setting empty, a torrent's page reads "Files are in the downloads folder,
     under" and the name; a finished card in the Inbox reads the same.
   - [ ] Settings, Appearance, "Downloads folder, as you see it": after saving a host path,

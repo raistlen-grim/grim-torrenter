@@ -6,6 +6,20 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**Paths you can use, whatever the app runs in (2026-12-31, released as 0.16.0).**
+([[0118-shown-paths-and-the-downloads-folder-name]]; raised by the user on the deployed 0.15.1,
+where the path shown was the one inside the container.)
+- A torrent's page and the Inbox's finished card say where the files are relative to the
+  downloads folder: "Files are in the downloads folder, under `Some Torrent`".
+- Settings, Appearance has "Downloads folder, as you see it". With a host path saved there,
+  both places show the whole path. Display only: the value is never opened or written to. It
+  takes effect within a few seconds, with no restart.
+- The torrent data gains `shownPath` and `shownPathInDownloadsFolder`; `contentPath` stays as
+  the process's own path. The finished item's `path` is now the shown path, with
+  `pathInDownloadsFolder` beside it. The qBittorrent-compatible API is unchanged.
+- Still to check by hand on a running instance: see `TODO.md` (shown paths, and what is left
+  from 0.15.1).
+
 **Missing files get something to do about them, and a torrent says where its files are
 (2026-12-31, released as 0.15.1).**
 - The Inbox card for a torrent whose files are gone has two buttons: "Remove from the

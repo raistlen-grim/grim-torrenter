@@ -1,6 +1,6 @@
 # 0118 - Shown paths, and what the downloads folder is called outside the app
 
-Status: Accepted (2026-12-31), built; not yet released.
+Status: Accepted (2026-12-31), built; released as 0.16.0.
 Revises what [[0115-attention-list-second-slice]] ("After 0.13.1") and
 [[0088-missing-files-are-reported]] (2026-12-31 addendum) say about showing an absolute path.
 
