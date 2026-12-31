@@ -103,7 +103,10 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
      *                             its own; null for none
      * @param seedTimeLimitMinutes FINISHED only: how long it will seed for; null for no limit
      * @param uploadedBytes        FINISHED only: uploaded over the torrent's whole life
-     * @param path                 FINISHED only: where its content is on disk
+     * @param path                 FINISHED only: where its content is, as a path worth showing
+     *                             a person (design_docs/0118)
+     * @param pathInDownloadsFolder FINISHED only: path is relative to the downloads folder,
+     *                             not a whole path
      */
     public record Item(
             String id,
@@ -127,7 +130,8 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
             Double seedRatioLimit,
             Long seedTimeLimitMinutes,
             long uploadedBytes,
-            String path) {
+            String path,
+            boolean pathInDownloadsFolder) {
 
         static String finishedId(String infoHash) {
             return Kind.FINISHED + ":" + infoHash;
@@ -135,37 +139,37 @@ public record AttentionView(List<Item> items, int problemCount, int noticeCount,
 
         static Item cutOff(long since, int trackersInUse, boolean namesNotResolving) {
             return new Item(Kind.CUT_OFF.name(), Kind.CUT_OFF, Level.PROBLEM, false, since, null, null,
-                    null, 0, 0, false, null, null, trackersInUse, namesNotResolving, false, false, false, null, null, 0, null);
+                    null, 0, 0, false, null, null, trackersInUse, namesNotResolving, false, false, false, null, null, 0, null, false);
         }
 
         static Item torrentError(String infoHash, String name, String message, boolean missingFiles, long since) {
             return new Item(Kind.TORRENT_ERROR + ":" + infoHash, Kind.TORRENT_ERROR, Level.PROBLEM, false, since,
-                    infoHash, name, null, 0, 0, missingFiles, null, message, 0, false, false, false, false, null, null, 0, null);
+                    infoHash, name, null, 0, 0, missingFiles, null, message, 0, false, false, false, false, null, null, 0, null, false);
         }
 
         static Item notProgressing(String infoHash, String name, String reason, int unavailablePieces,
                                    int connectedPeers, long since) {
             return new Item(Kind.NOT_PROGRESSING + ":" + infoHash, Kind.NOT_PROGRESSING, Level.PROBLEM, false, since,
                     infoHash, name, reason, unavailablePieces, connectedPeers, false, null, null, 0, false,
-                    false, false, false, null, null, 0, null);
+                    false, false, false, null, null, 0, null, false);
         }
 
         static Item health(String check, String message) {
             return new Item(Kind.HEALTH + ":" + check, Kind.HEALTH, Level.PROBLEM, false, 0, null, null,
-                    null, 0, 0, false, check, message, 0, false, false, false, false, null, null, 0, null);
+                    null, 0, 0, false, check, message, 0, false, false, false, false, null, null, 0, null, false);
         }
 
         static Item addFailed(String id, long failedAt, String infoHash, String reason, String message) {
             return new Item(id, Kind.ADD_FAILED, Level.PROBLEM, true, failedAt, infoHash, null,
-                    reason, 0, 0, false, null, message, 0, false, false, false, false, null, null, 0, null);
+                    reason, 0, 0, false, null, message, 0, false, false, false, false, null, null, 0, null, false);
         }
 
         static Item finished(String infoHash, String name, long completedAt, boolean seeding, boolean checking,
                              boolean starting, Double seedRatioLimit, Long seedTimeLimitMinutes,
-                             long uploadedBytes, String path) {
+                             long uploadedBytes, ShownPaths.ShownPath shown) {
             return new Item(finishedId(infoHash), Kind.FINISHED, Level.NOTICE, true, completedAt, infoHash, name,
                     null, 0, 0, false, null, null, 0, false, seeding, checking, starting, seedRatioLimit,
-                    seedTimeLimitMinutes, uploadedBytes, path);
+                    seedTimeLimitMinutes, uploadedBytes, shown.path(), shown.inDownloadsFolder());
         }
     }
 }

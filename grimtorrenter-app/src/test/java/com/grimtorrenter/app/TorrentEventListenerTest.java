@@ -67,6 +67,9 @@ class TorrentEventListenerTest {
         listener.objectMapper = TestJson.mapper();
         listener.eventStore = eventStore;
         listener.broadcaster = new WebSocketBroadcaster();
+        listener.shownPaths = ShownPaths.of(
+                AppDirectories.of(Path.of("downloads"), Path.of("config"), Path.of("watch")),
+                new com.grimtorrenter.engine.settings.InMemorySettingsStore());
         return listener;
     }
 

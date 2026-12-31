@@ -81,7 +81,15 @@ public record TorrentView(
          * container, if there is one): the file itself for a single-file torrent, its folder
          * otherwise. The same value the attention list's finished notice carries as path
          * (design_docs/0115). Null for a magnet still waiting for its details. */
-        String contentPath
+        String contentPath,
+        /** The same place, as a path worth showing a person: built on the downloadsFolderShownAs
+         * setting when that is set, otherwise relative to the downloads folder. A client shows
+         * this one and keeps contentPath for scripts. Null whenever contentPath is. See
+         * design_docs/0118. */
+        String shownPath,
+        /** True when shownPath is relative to the downloads folder, so a client can say "in the
+         * downloads folder, under ..."; false when it is a whole path. */
+        boolean shownPathInDownloadsFolder
 ) {
     /** Rates, ETA and caps are the server's own figures (design_docs/0102), so a client shows
      * them as they come - no rate calculation of its own. bytesReceived, which existed only for
@@ -109,7 +117,8 @@ public record TorrentView(
      * <p>lifetimeUploadedBytes/timeActiveMillis/completedAtEpochMillis (design_docs/0064) are
      * this torrent's totals across every process run, not just this one - same
      * cheap-enough-not-to-need-a-dedicated-endpoint reasoning as usesDht/trackerCount above. */
-    public static TorrentView from(TorrentSession session) {
+    public static TorrentView from(TorrentSession session, ShownPaths shownPaths) {
+        ShownPaths.ShownPath shown = shownPaths.of(session.contentPath());
         Throwable error = session.lastError();
         TransferRate download = session.downloadRate();
         TransferRate upload = session.uploadRate();
@@ -154,7 +163,9 @@ public record TorrentView(
                 session.uploadCapped(now),
                 session.metadata().files().size(),
                 session.missingFileCount(),
-                session.contentPath().toAbsolutePath().normalize().toString());
+                session.contentPath().toAbsolutePath().normalize().toString(),
+                shown.path(),
+                shown.inDownloadsFolder());
     }
 
     /** A magnet still fetching metadata, rendered through the exact same DTO shape a resolved
@@ -204,6 +215,8 @@ public record TorrentView(
                 false,
                 0,
                 0,
-                null);
+                null,
+                null,
+                false);
     }
 }

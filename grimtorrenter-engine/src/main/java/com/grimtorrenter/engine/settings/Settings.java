@@ -218,6 +218,12 @@ import com.grimtorrenter.engine.mse.EncryptionMode;
  * list's "finished" notices. Off by default: most people still want to know, and the notice is
  * what stops a torrent seeding unnoticed. Read live, on each evaluation. A plain boolean - false
  * is the right value for a settings.json from before this existed.
+ *
+ * <p>downloadsFolderShownAs (design_docs/0118) is the downloads folder as the person using the
+ * app sees it - the host side of a container's volume mapping, say. For display only: it is put
+ * in front of a torrent's path when that is shown, and never opened, resolved or written to.
+ * Empty (the default, and what a settings.json from before this existed reads as) means "not
+ * told", and paths are then shown relative to the downloads folder. Read live.
  */
 public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                         long uploadRateLimitBytesPerSec, long downloadRateLimitBytesPerSec,
@@ -249,7 +255,8 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                         int proxyPort,
                         String proxyUsername,
                         Boolean proxyBlockUnsupported,
-                        boolean finishedNoticesSkipOtherApps) {
+                        boolean finishedNoticesSkipOtherApps,
+                        String downloadsFolderShownAs) {
 
     /** design_docs/0078 - weekly, a common cadence for public lists (most publish daily at
      * most, and re-downloading more often just costs the publisher bandwidth). */
@@ -387,6 +394,55 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
         if (proxyUsername == null) {
             proxyUsername = "";
         }
+        // design_docs/0118. Absent in a settings.json from before this existed.
+        downloadsFolderShownAs = downloadsFolderShownAs == null ? "" : downloadsFolderShownAs.strip();
+    }
+
+    /** Same as the canonical constructor above but without downloadsFolderShownAs - for every
+     * caller that predates design_docs/0118, defaulting it to "not told". Same "add a sibling
+     * overload, touch zero existing call sites" pattern as below. */
+    public Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
+                     long uploadRateLimitBytesPerSec, long downloadRateLimitBytesPerSec,
+                     boolean rateLimitScheduleEnabled, String rateLimitScheduleStart, String rateLimitScheduleEnd,
+                     long scheduledUploadRateLimitBytesPerSec, long scheduledDownloadRateLimitBytesPerSec,
+                     EncryptionMode encryptionMode, long rateLimitBurstSeconds,
+                     boolean seedRatioLimitEnabled, double seedRatioLimit,
+                     boolean seedTimeLimitEnabled, long seedTimeLimitMinutes,
+                     int eventLogRetentionDays,
+                     boolean watchFolderEnabled, int watchFolderRetentionDays,
+                     ThemePreference theme,
+                     int magnetFetchTimeBudgetSeconds, int magnetFetchCandidatesPerRound,
+                     int magnetFetchConcurrencyLimit,
+                     int dhtReannounceIntervalSeconds,
+                     int dhtRefreshIntervalSeconds,
+                     int watchFolderPollIntervalSeconds,
+                     boolean authEnabled,
+                     int authTokenTtlDays,
+                     Boolean lsdEnabled,
+                     int lsdAnnounceIntervalSeconds,
+                     int maxConnectionsPerTorrent,
+                     boolean utpEnabled,
+                     int utpConnectTimeoutSeconds,
+                     boolean blocklistEnabled,
+                     String blocklistSource,
+                     Integer blocklistRefreshHours,
+                     boolean proxyEnabled,
+                     String proxyHost,
+                     int proxyPort,
+                     String proxyUsername,
+                     Boolean proxyBlockUnsupported,
+                     boolean finishedNoticesSkipOtherApps) {
+        this(dhtEnabled, acceptIncomingConnections, uploadRateLimitBytesPerSec, downloadRateLimitBytesPerSec,
+                rateLimitScheduleEnabled, rateLimitScheduleStart, rateLimitScheduleEnd,
+                scheduledUploadRateLimitBytesPerSec, scheduledDownloadRateLimitBytesPerSec, encryptionMode,
+                rateLimitBurstSeconds, seedRatioLimitEnabled, seedRatioLimit, seedTimeLimitEnabled,
+                seedTimeLimitMinutes, eventLogRetentionDays, watchFolderEnabled, watchFolderRetentionDays, theme,
+                magnetFetchTimeBudgetSeconds, magnetFetchCandidatesPerRound, magnetFetchConcurrencyLimit,
+                dhtReannounceIntervalSeconds, dhtRefreshIntervalSeconds, watchFolderPollIntervalSeconds, authEnabled,
+                authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
+                utpConnectTimeoutSeconds, blocklistEnabled, blocklistSource, blocklistRefreshHours,
+                proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported,
+                finishedNoticesSkipOtherApps, "");
     }
 
     /** Same as the canonical constructor above but without finishedNoticesSkipOtherApps - for
@@ -960,7 +1016,7 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                 authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
                 utpConnectTimeoutSeconds, enabled, source, refreshHours,
                 proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported,
-                finishedNoticesSkipOtherApps);
+                finishedNoticesSkipOtherApps, downloadsFolderShownAs);
     }
 
     /** A copy with the proxy fields replaced (design_docs/0079) - same purpose as
@@ -975,7 +1031,8 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                 dhtReannounceIntervalSeconds, dhtRefreshIntervalSeconds, watchFolderPollIntervalSeconds, authEnabled,
                 authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
                 utpConnectTimeoutSeconds, blocklistEnabled, blocklistSource, blocklistRefreshHours,
-                enabled, host, port, username, blockUnsupported, finishedNoticesSkipOtherApps);
+                enabled, host, port, username, blockUnsupported, finishedNoticesSkipOtherApps,
+                downloadsFolderShownAs);
     }
 
     /** A copy with finishedNoticesSkipOtherApps replaced (design_docs/0115) - same purpose as
@@ -991,7 +1048,23 @@ public record Settings(boolean dhtEnabled, boolean acceptIncomingConnections,
                 authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
                 utpConnectTimeoutSeconds, blocklistEnabled, blocklistSource, blocklistRefreshHours,
                 proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported,
-                skip);
+                skip, downloadsFolderShownAs);
+    }
+
+    /** A copy with downloadsFolderShownAs replaced (design_docs/0118) - same purpose as
+     * withBlocklist() above. */
+    public Settings withDownloadsFolderShownAs(String shownAs) {
+        return new Settings(dhtEnabled, acceptIncomingConnections, uploadRateLimitBytesPerSec, downloadRateLimitBytesPerSec,
+                rateLimitScheduleEnabled, rateLimitScheduleStart, rateLimitScheduleEnd,
+                scheduledUploadRateLimitBytesPerSec, scheduledDownloadRateLimitBytesPerSec, encryptionMode,
+                rateLimitBurstSeconds, seedRatioLimitEnabled, seedRatioLimit, seedTimeLimitEnabled,
+                seedTimeLimitMinutes, eventLogRetentionDays, watchFolderEnabled, watchFolderRetentionDays, theme,
+                magnetFetchTimeBudgetSeconds, magnetFetchCandidatesPerRound, magnetFetchConcurrencyLimit,
+                dhtReannounceIntervalSeconds, dhtRefreshIntervalSeconds, watchFolderPollIntervalSeconds, authEnabled,
+                authTokenTtlDays, lsdEnabled, lsdAnnounceIntervalSeconds, maxConnectionsPerTorrent, utpEnabled,
+                utpConnectTimeoutSeconds, blocklistEnabled, blocklistSource, blocklistRefreshHours,
+                proxyEnabled, proxyHost, proxyPort, proxyUsername, proxyBlockUnsupported,
+                finishedNoticesSkipOtherApps, shownAs);
     }
 
     /** Both rate limits (base and scheduled) default to unlimited (0) - opting into a cap is

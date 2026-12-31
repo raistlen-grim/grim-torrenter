@@ -40,6 +40,9 @@ public class TorrentResource {
     @Inject
     TorrentEngine torrentEngine;
 
+    @Inject
+    ShownPaths shownPaths;
+
     /** Pending magnets (design_docs/0070) ride the same list as resolved torrents - a magnet
      * mid-fetch and a real torrent are mutually exclusive per info hash (TorrentEngine's own
      * concludePendingMagnet() guarantees it), so there's nothing to de-duplicate here. */
@@ -47,7 +50,7 @@ public class TorrentResource {
     @Produces(MediaType.APPLICATION_JSON)
     public List<TorrentView> list() {
         return Stream.concat(
-                        torrentEngine.listTorrents().stream().map(TorrentView::from),
+                        torrentEngine.listTorrents().stream().map(session -> TorrentView.from(session, shownPaths)),
                         torrentEngine.listPendingMagnets().stream().map(TorrentView::fromPendingMagnet))
                 .toList();
     }
@@ -58,7 +61,7 @@ public class TorrentResource {
     public TorrentView get(@PathParam("infoHash") String infoHashHex) {
         InfoHash infoHash = parseInfoHash(infoHashHex);
         return torrentEngine.getTorrent(infoHash)
-                .map(TorrentView::from)
+                .map(session -> TorrentView.from(session, shownPaths))
                 .or(() -> torrentEngine.getPendingMagnet(infoHash).map(TorrentView::fromPendingMagnet))
                 .orElseThrow(() -> new NotFoundException("Torrent not found: " + infoHashHex));
     }
@@ -169,7 +172,7 @@ public class TorrentResource {
         } catch (IllegalArgumentException e) {
             throw new BadRequestException(e.getMessage());
         }
-        return new AddTorrentResponse(TorrentView.from(result.session()), result.alreadyExisted());
+        return new AddTorrentResponse(TorrentView.from(result.session(), shownPaths), result.alreadyExisted());
     }
 
     /** Returns synchronously, unlike the metadata fetch itself (still genuinely async, on its
@@ -193,7 +196,7 @@ public class TorrentResource {
             throw new BadRequestException(e.getMessage());
         }
         TorrentView torrent = result.existingSession() != null
-                ? TorrentView.from(result.existingSession())
+                ? TorrentView.from(result.existingSession(), shownPaths)
                 : TorrentView.fromPendingMagnet(result.pending());
         return new AddTorrentResponse(torrent, result.alreadyExisted());
     }
@@ -258,7 +261,7 @@ public class TorrentResource {
                                 Response.Status.CONFLICT)
                         : new NotFoundException("Torrent not found: " + infoHashHex));
         torrentEngine.recheckTorrent(infoHash);
-        return TorrentView.from(session);
+        return TorrentView.from(session, shownPaths);
     }
 
     /** Forced reannounce (design_docs/0082). The announce runs in the background - this returns

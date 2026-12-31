@@ -32,6 +32,8 @@ public class SettingsResource {
     @Inject
     TorrentEngine torrentEngine;
 
+    private static final int MAX_SHOWN_FOLDER_LENGTH = 1024;
+
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Settings current() {
@@ -85,6 +87,16 @@ public class SettingsResource {
             if (settings.proxyPort() < 1 || settings.proxyPort() > 65535) {
                 throw new BadRequestException("The proxy port must be between 1 and 65535");
             }
+        }
+        // Shown beside a torrent's path and never opened (design_docs/0118), so the only checks are
+        // that it is short enough to show and is one line of text.
+        String shownAs = settings.downloadsFolderShownAs();
+        if (shownAs.length() > MAX_SHOWN_FOLDER_LENGTH) {
+            throw new BadRequestException("downloadsFolderShownAs must be at most " + MAX_SHOWN_FOLDER_LENGTH
+                    + " characters");
+        }
+        if (shownAs.chars().anyMatch(Character::isISOControl)) {
+            throw new BadRequestException("downloadsFolderShownAs must be a single line of text");
         }
         Settings before = settingsStore.current();
         settingsStore.update(settings);

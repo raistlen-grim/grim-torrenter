@@ -143,11 +143,11 @@
             </div>
           }
         </dl>
-        @if (torrent.contentPath; as path) {
+        @if (torrent.shownPath; as path) {
           <!-- A line of its own: a path is too long for a cell of the grid above. -->
           <div class="flex flex-col gap-0.5">
             <span id="contentPathLabel" class="text-muted-foreground text-sm">
-              {{ offer.missingFiles ? 'Files were expected in' : 'Files are in' }}
+              {{ filesLocationLabel(torrent.shownPathInDownloadsFolder, offer.missingFiles) }}
             </span>
             <span aria-labelledby="contentPathLabel" class="font-mono text-sm wrap-anywhere">{{ path }}</span>
           </div>

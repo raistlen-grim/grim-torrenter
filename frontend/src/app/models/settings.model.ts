@@ -151,4 +151,7 @@ export interface Settings {
   /** design_docs/0115 - leave finished downloads that another app added through the
    * qBittorrent-compatible API out of the Inbox. Off by default; takes effect at once. */
   finishedNoticesSkipOtherApps: boolean;
+  /** design_docs/0118 - the downloads folder as the person sees it (the host side of a
+   * container's volume). Only ever shown in front of a torrent's path; empty for "not told". */
+  downloadsFolderShownAs: string;
 }

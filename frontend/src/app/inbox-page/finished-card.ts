@@ -1,4 +1,5 @@
 import { AttentionItem } from '../models/attention.model';
+import { filesLocationLabel } from '../shared/files-location';
 import { FormatBytesPipe } from '../shared/format-bytes.pipe';
 import { standingFor } from '../shared/standing-for';
 
@@ -20,6 +21,8 @@ export interface FinishedCard {
   unlimited: boolean;
   uploaded: string;
   path: string | null;
+  /** "Files are in", or the longer form for a path inside the downloads folder. */
+  pathLabel: string;
   canStopSeeding: boolean;
   /** Only when a limit would otherwise stop it. */
   canKeepSeeding: boolean;
@@ -78,6 +81,7 @@ export function finishedCard(item: AttentionItem, nowMillis: number): FinishedCa
     unlimited: item.seeding && !limited,
     uploaded: `Uploaded ${bytes.transform(item.uploadedBytes)} so far.`,
     path: item.path,
+    pathLabel: filesLocationLabel(item.pathInDownloadsFolder),
     canStopSeeding: item.seeding,
     canKeepSeeding: item.seeding && limited,
   };

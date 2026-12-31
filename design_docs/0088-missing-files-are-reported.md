@@ -153,6 +153,9 @@ The torrent view gains three fields, shown by the rebuilt UI as they come:
   finished notice already carried it ([[0115-attention-list-second-slice]]); the torrent's own
   page did not say where its files are, or, when they are missing, where they were expected.
   Null for a magnet still waiting for its details.
+  (Later the same day, [[0118-shown-paths-and-the-downloads-folder-name]]: the page shows the
+  new `shownPath` instead, since the process's own path means nothing in a container.
+  `contentPath` stays for scripts.)
 
 **Thin frontend** ([[0071-thin-frontend-as-a-standing-consideration]]): figures and a path
 the server already had, sent as fields so no client parses a message for them. The client

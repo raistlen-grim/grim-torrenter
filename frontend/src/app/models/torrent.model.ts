@@ -88,8 +88,14 @@ export interface Torrent {
   fileCount: number;
   missingFileCount: number;
   /** Where its content is on disk, as the server sees it: the file for a single-file torrent,
-   * its folder otherwise. Null for a magnet still waiting for its details. */
+   * its folder otherwise. Null for a magnet still waiting for its details. Inside a container
+   * this is not a path the person can open, so it is not shown; shownPath is. */
   contentPath: string | null;
+  /** The same place as a path worth showing: whole when Settings says what the downloads
+   * folder is called outside the app, otherwise relative to that folder, which
+   * shownPathInDownloadsFolder says. Null whenever contentPath is. See design_docs/0118. */
+  shownPath: string | null;
+  shownPathInDownloadsFolder: boolean;
   /** The current rates, measured by the server (the mean of its last 5 s) - 0 unless running.
    * See design_docs/0102. */
   downloadRateBytesPerSec: number;

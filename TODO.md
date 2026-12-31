@@ -82,10 +82,13 @@ Tick a line by striking it through with the date, as before.
 
 **Labels** (`design_docs/0077`, 2026-12-30 addendum; builds and passes its tests)
 - Settings, Labels: a rename shows at once in the Library's filters and on a torrent's page,
-  and in a second browser within a few seconds.
+  and in a second browser within a few seconds. (Rename checked by the user on the deployed
+  0.15.1, 2026-12-31, on a label alone and on one a torrent carries; the second browser not
+  reported.)
 - A name another label already has (in any capitals) is refused with the server's message.
 - Delete: the question repeats how many torrents carry it; afterwards the label is gone from
-  those torrents' pages and from the filters, and the torrents remain.
+  those torrents' pages and from the filters, and the torrents remain. (Delete checked by the
+  user on the deployed 0.15.1, 2026-12-31.)
 
 **Speed limits** (`design_docs/0102`)
 - A low global download limit: a downloading torrent's sentence ends "At its download limit.",
@@ -321,9 +324,18 @@ port mapping, HTTPS, queueing, RSS) are not repeated.
   two buttons in place of Pause/Resume, and its Library row reads "Files are missing from
   disk."
 - [ ] **By hand: the path line and the counted sentence** (built 2026-12-31, released as
-  0.15.1, `design_docs/0088` addendum). A torrent's page shows "Files are in" with the path
-  inside the container. Delete one file of a multi-file torrent and restart the app: the sentence
-  reads "1 of N files are missing from disk." and the line reads "Files were expected in".
+  0.15.1, `design_docs/0088` addendum).
+  - [x] A torrent's page shows "Files are in" with the path inside the container. Checked by
+    the user on the deployed 0.15.1, 2026-12-31. The user then pointed out that a container
+    path means nothing to them, which led to `design_docs/0118`.
+- [ ] **By hand: shown paths** (`design_docs/0118`, built 2026-12-31, not yet released).
+  - [ ] With the setting empty, a torrent's page reads "Files are in the downloads folder,
+    under" and the name; a finished card in the Inbox reads the same.
+  - [ ] Settings, Appearance, "Downloads folder, as you see it": after saving a host path,
+    both places show the whole path within a few seconds, with no restart. Clearing it goes
+    back to the relative form.
+  - [ ] Delete one file of a multi-file torrent and restart the app: the sentence reads
+    "1 of N files are missing from disk." and the line reads "Files were expected in".
 - [ ] **Nothing tells you anything unless you open the app.** No outgoing notification
   (webhook, ntfy, email) and no script run when a download finishes; both were one-liners
   further down this file. A webhook posting the items the Inbox raises would reuse the
@@ -333,9 +345,10 @@ port mapping, HTTPS, queueing, RSS) are not repeated.
   open: choosing files on the Add page before it starts (today: add paused, set priorities on
   the torrent's page, resume), and the size / free-space line. See also "Options when adding a
   torrent" above.
-  - [ ] By hand: add a `.torrent` paused with a label; it appears in the Library as "Paused
+  - [x] By hand: add a `.torrent` paused with a label; it appears in the Library as "Paused
     at 0%." with the label, and downloads once resumed. Same for a magnet link ("Paused
-    before the torrent details arrived.").
+    before the torrent details arrived."). Adding paused and adding with a label checked by
+    the user on the deployed 0.15.1, 2026-12-31.
 - [ ] **No limit on total connections.** Only the per-torrent limit was found, so connections
   grow with the library. Confirm, then decide on a cap; a stability question
   (`design_docs/0051`).

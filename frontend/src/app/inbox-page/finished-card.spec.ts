@@ -27,7 +27,8 @@ function item(fields: Partial<AttentionItem>): AttentionItem {
     seedRatioLimit: null,
     seedTimeLimitMinutes: null,
     uploadedBytes: 3 * 1024 * 1024,
-    path: '/app/downloads/Sintel',
+    path: '/srv/data/downloads/Sintel',
+    pathInDownloadsFolder: false,
     ...fields,
   };
 }
@@ -39,7 +40,15 @@ describe('finishedCard', () => {
     expect(card.heading).toBe('Sintel');
     expect(card.when).toBe('Finished 3 hours ago.');
     expect(card.uploaded).toBe('Uploaded 3.0 MB so far.');
-    expect(card.path).toBe('/app/downloads/Sintel');
+    expect(card.path).toBe('/srv/data/downloads/Sintel');
+    expect(card.pathLabel).toBe('Files are in');
+  });
+
+  it('says a path the server sent relative is inside the downloads folder', () => {
+    const card = finishedCard(item({ path: 'Sintel', pathInDownloadsFolder: true }), NOW);
+
+    expect(card.path).toBe('Sintel');
+    expect(card.pathLabel).toBe('Files are in the downloads folder, under');
   });
 
   it('marks seeding with no limit, and offers to stop it but not to keep it', () => {

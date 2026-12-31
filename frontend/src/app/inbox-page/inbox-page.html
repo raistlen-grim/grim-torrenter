@@ -100,8 +100,8 @@
               </p>
               <p class="text-muted-foreground text-sm">{{ card.uploaded }}</p>
               @if (card.path) {
-                <p class="text-muted-foreground font-mono text-sm wrap-anywhere">
-                  <span class="sr-only">Files are in </span>{{ card.path }}
+                <p class="text-muted-foreground text-sm wrap-anywhere">
+                  {{ card.pathLabel }} <span class="font-mono">{{ card.path }}</span>
                 </p>
               }
             </div>

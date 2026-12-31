@@ -54,8 +54,10 @@ export interface AttentionItem {
   seedTimeLimitMinutes: number | null;
   /** FINISHED only: uploaded over the torrent's whole life. */
   uploadedBytes: number;
-  /** FINISHED only: where its content is on disk. */
+  /** FINISHED only: where its content is, as a path worth showing; relative to the downloads
+   * folder when pathInDownloadsFolder says so. See design_docs/0118. */
   path: string | null;
+  pathInDownloadsFolder: boolean;
 }
 
 export interface Attention {

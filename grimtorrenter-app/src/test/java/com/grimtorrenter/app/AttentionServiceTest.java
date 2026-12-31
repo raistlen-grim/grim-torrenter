@@ -255,7 +255,8 @@ class AttentionServiceTest {
     private static TorrentFacts completed(String hash, TorrentState state, long completedAt, Double ratioLimit,
                                            Long timeLimitMinutes, AddedVia addedVia) {
         return new TorrentFacts(hash, "name-" + hash, state, null, false, 0, null, () -> null,
-                new Completion(completedAt, ratioLimit, timeLimitMinutes, 4096, "/downloads/" + hash, addedVia));
+                new Completion(completedAt, ratioLimit, timeLimitMinutes, 4096,
+                        new ShownPaths.ShownPath("name-" + hash, true), addedVia));
     }
 
     private static List<String> ids(List<Item> items) {
@@ -278,7 +279,8 @@ class AttentionServiceTest {
         assertEquals(2.0, item.seedRatioLimit());
         assertNull(item.seedTimeLimitMinutes());
         assertEquals(4096, item.uploadedBytes());
-        assertEquals("/downloads/aa", item.path());
+        assertEquals("name-aa", item.path());
+        assertTrue(item.pathInDownloadsFolder());
     }
 
     @Test

@@ -47,13 +47,16 @@ public class TorrentEventListener implements TorrentSessionListener {
     @Inject
     WebSocketBroadcaster broadcaster;
 
+    @Inject
+    ShownPaths shownPaths;
+
     /** Never throws - this runs inside TorrentSession's state transitions, which must complete
      * whatever happens to the event log or the push. See design_docs/0093. */
     @Override
     public void onStateChanged(TorrentSession session, TorrentState oldState, TorrentState newState) {
         try {
             recordLibraryEventIfNotable(session, oldState, newState);
-            broadcast(new TorrentEventMessage("state-changed", TorrentView.from(session)));
+            broadcast(new TorrentEventMessage("state-changed", TorrentView.from(session, shownPaths)));
         } catch (RuntimeException e) {
             Log.errorf(e, "Could not report %s -> %s for torrent %s", oldState, newState,
                     session.metadata().infoHash());

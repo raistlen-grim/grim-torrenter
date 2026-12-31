@@ -210,6 +210,30 @@ class SettingsResourceTest {
                 .body("maxConnectionsPerTorrent", equalTo(30));
     }
 
+    /** Only ever shown, never opened, so the checks are about being showable. Nothing is stored
+     * by a refused update. See design_docs/0118. */
+    @Test
+    void updateRejectsADownloadsFolderNameThatIsNotOneLineOfText() {
+        String twoLines = """
+                {
+                  "dhtEnabled": false,
+                  "acceptIncomingConnections": false,
+                  "downloadsFolderShownAs": "/srv/data\\ndownloads"
+                }""";
+
+        given()
+                .contentType(ContentType.JSON)
+                .body(twoLines)
+                .when().put("/api/settings")
+                .then().statusCode(400)
+                .body("error", equalTo("downloadsFolderShownAs must be a single line of text"));
+
+        given()
+                .when().get("/api/settings")
+                .then().statusCode(200)
+                .body("downloadsFolderShownAs", equalTo(""));
+    }
+
     /** Settings whose extremes would hurt the server or other peers are bounded at the boundary,
      * with the reason in the body. See design_docs/0094. */
     @Test

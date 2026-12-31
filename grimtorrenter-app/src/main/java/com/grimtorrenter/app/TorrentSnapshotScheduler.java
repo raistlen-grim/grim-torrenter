@@ -25,6 +25,9 @@ public class TorrentSnapshotScheduler {
     SettingsStore settingsStore;
 
     @Inject
+    ShownPaths shownPaths;
+
+    @Inject
     SessionTokenStore sessionTokenStore;
 
     @Inject
@@ -56,7 +59,7 @@ public class TorrentSnapshotScheduler {
             return;
         }
         List<TorrentView> views = Stream.concat(
-                        torrentEngine.listTorrents().stream().map(TorrentView::from),
+                        torrentEngine.listTorrents().stream().map(session -> TorrentView.from(session, shownPaths)),
                         torrentEngine.listPendingMagnets().stream().map(TorrentView::fromPendingMagnet))
                 .toList();
         try {

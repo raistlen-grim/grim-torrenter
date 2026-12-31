@@ -29,6 +29,7 @@ function item(fields: Partial<AttentionItem>): AttentionItem {
     seedTimeLimitMinutes: null,
     uploadedBytes: 0,
     path: null,
+    pathInDownloadsFolder: false,
     ...fields,
   };
 }

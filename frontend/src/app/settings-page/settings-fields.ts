@@ -79,6 +79,12 @@ export const GROUPS: readonly Group[] = [
           { value: 'DARK', label: 'Dark' },
         ],
       },
+      {
+        kind: 'text',
+        key: 'downloadsFolderShownAs',
+        label: 'Downloads folder, as you see it',
+        hint: 'Where the downloads folder is on your own machine or network, for example /srv/data/downloads. In Docker the app only knows the folder by its name inside the container, so a torrent’s location is shown relative to the downloads folder until you fill this in. Only used to show paths; nothing is moved.',
+      },
     ],
   },
   {

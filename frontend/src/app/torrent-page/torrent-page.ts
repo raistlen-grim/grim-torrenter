@@ -8,6 +8,7 @@ import { isPausedState, isPendingMagnet } from '../models/torrent.model';
 import { TorrentActionsService } from '../services/torrent-actions.service';
 import { TorrentCommands } from '../services/torrent-commands';
 import { TorrentEventsService } from '../services/torrent-events.service';
+import { filesLocationLabel } from '../shared/files-location';
 import { FormatRatePipe } from '../shared/format-rate.pipe';
 import { progressPercent } from '../shared/progress-percent';
 import { MISSING_FILES_ADVICE, isComplete, torrentSentence } from '../shared/torrent-sentence';
@@ -103,6 +104,7 @@ export class TorrentPage {
   });
 
   readonly missingFilesAdvice = MISSING_FILES_ADVICE;
+  readonly filesLocationLabel = filesLocationLabel;
 
   togglePause(): void {
     const torrent = this.torrent();

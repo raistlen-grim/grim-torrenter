@@ -299,6 +299,9 @@ passes its tests; released as 0.13.2.
 
 - `path` is absolute. The engine can hold the content path relative to its working directory
   (`downloads/...` in the container), which says nothing to someone looking for the files.
+  (Revised 2026-12-31 by [[0118-shown-paths-and-the-downloads-folder-name]]: an absolute path
+  inside a container says no more. `path` is now relative to the downloads folder, or whole
+  once a setting names that folder, and `pathInDownloadsFolder` says which.)
 - `checking` on a `FINISHED` item: the torrent's files are being checked now, as every
   torrent's are after a restart. The client says "Checking its files." where it would have said
   "Not seeding.", and offers no seeding action meanwhile.

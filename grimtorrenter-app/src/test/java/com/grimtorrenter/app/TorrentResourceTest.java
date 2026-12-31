@@ -138,7 +138,10 @@ class TorrentResourceTest {
                 .body("fileCount", equalTo(1))
                 .body("missingFiles", equalTo(false))
                 .body("missingFileCount", equalTo(0))
-                .body("contentPath", org.hamcrest.Matchers.endsWith("test-file.bin"));
+                .body("contentPath", org.hamcrest.Matchers.endsWith("test-file.bin"))
+                // No downloadsFolderShownAs in the test settings, so relative to the downloads folder.
+                .body("shownPath", equalTo("test-file.bin"))
+                .body("shownPathInDownloadsFolder", equalTo(true));
 
         given()
                 .when().delete("/api/torrents/" + infoHash)

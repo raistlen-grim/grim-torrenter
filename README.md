@@ -209,8 +209,12 @@ again).
 Below that:
 
 - **Progress and figures**: speeds, a strip showing which pieces have arrived, size, ratio,
-  the limits in force, and where the files are. The path is as the app sees it; in Docker
-  that is inside the container (`/app/downloads/…`), which is your `data/downloads` folder.
+  the limits in force, and where the files are. The location is given inside the downloads
+  folder ("Files are in the downloads folder, under `Some Torrent`"), because in Docker the
+  app only knows that folder by its name inside the container. To see the whole path, tell it
+  what the folder is called on your side in Settings → Appearance → *Downloads folder, as you
+  see it* (for the compose file above, the full path to `data/downloads`). That setting only
+  changes what is shown; it moves nothing.
 - **Speed**: a graph over the last minute or the last hour.
 - **Where peers come from**: each tracker with its status, plus DHT and the other sources.
 - **Files**: each file with its progress and a priority: *High*, *Normal*, *Low* or *Skip*.
@@ -240,7 +244,7 @@ need a restart say so.
 
 | Group | What is in it |
 |---|---|
-| Appearance | Light or dark theme, or follow the system. |
+| Appearance | Light or dark theme, or follow the system. What your downloads folder is called outside the app, so paths are shown in full. |
 | Speed limits | Download and upload limits, and different limits between two times each day. |
 | Seeding | Stop seeding at a ratio, after a time, or both. Applies to every torrent that has no limit of its own. |
 | Labels | Make, rename and delete labels. Deleting one takes it off every torrent; the torrents stay. |

@@ -82,6 +82,9 @@ public class AttentionService {
     SettingsStore settingsStore;
 
     @Inject
+    ShownPaths shownPaths;
+
+    @Inject
     AttentionAcknowledgements acknowledgements;
 
     @Inject
@@ -112,7 +115,7 @@ public class AttentionService {
      * @param addedVia             how the torrent was added; null when that was never recorded
      */
     record Completion(long completedAtEpochMillis, Double seedRatioLimit, Long seedTimeLimitMinutes,
-                      long uploadedBytes, String path, AddedVia addedVia) {
+                      long uploadedBytes, ShownPaths.ShownPath path, AddedVia addedVia) {
 
         boolean unlimited() {
             return seedRatioLimit == null && seedTimeLimitMinutes == null;
@@ -283,12 +286,12 @@ public class AttentionService {
             torrents.add(new TorrentFacts(infoHash, session.metadata().name(), session.state(),
                     error != null ? error.getMessage() : null, session.missingFiles(),
                     session.connectedPeerCount(), observedByInfoHash.get(infoHash), session::eta,
-                    completion(session, settings)));
+                    completion(session, settings, shownPaths)));
         }
         return torrents;
     }
 
-    private static Completion completion(TorrentSession session, Settings settings) {
+    private static Completion completion(TorrentSession session, Settings settings, ShownPaths shownPaths) {
         long completedAt = session.completedAtEpochMillis();
         if (completedAt <= 0) {
             return null;
@@ -300,9 +303,8 @@ public class AttentionService {
                 ratio.isPresent() ? ratio.getAsDouble() : null,
                 minutes.isPresent() ? minutes.getAsLong() : null,
                 session.lifetimeUploadedBytes(),
-                // Absolute: the engine may hold it relative to its working directory, which
-                // means nothing to someone looking for the files.
-                session.contentPath().toAbsolutePath().normalize().toString(), session.addedVia());
+                // As a person would look for it, not as this process holds it (design_docs/0118).
+                shownPaths.of(session.contentPath()), session.addedVia());
     }
 
     private HealthView health(long nowMillis) {
