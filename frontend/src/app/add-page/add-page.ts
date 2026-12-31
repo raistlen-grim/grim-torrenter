@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { toast } from '@spartan-ng/brain/sonner';
-import { Observable, catchError, from, map, mergeMap, of, switchMap, toArray } from 'rxjs';
+import { Observable, catchError, from, map, mergeMap, of, toArray } from 'rxjs';
 
 import { AddTorrentResponse } from '../models/torrent.model';
 import { LabelService } from '../services/label.service';
 import { TorrentEventsService } from '../services/torrent-events.service';
-import { TorrentService } from '../services/torrent.service';
+import { AddOptions, TorrentService } from '../services/torrent.service';
 import { apiErrorMessage } from '../shared/api-error';
 import { generateLocalId } from '../shared/local-id';
 import { classifyMagnetLines } from './magnet-lines';
@@ -45,8 +45,9 @@ function plural(n: number, singular: string, pluralForm: string): string {
  * <p>The list is a preview of the input, not of the torrents. Reading a .torrent file's size
  * and contents here would mean a second copy of the server's parser in the browser, so a file
  * shows its name only; the server's answer after adding is the real torrent
- * (design_docs/0029, 0070). A chosen label is put on each new torrent with a second request,
- * since the add endpoints don't take one.
+ * (design_docs/0029, 0070). A chosen label and "add paused" go in the add request itself, so
+ * a torrent is never there for a moment without its label, or started when it was meant to
+ * wait (design_docs/0107, and 0108's 2026-12-31 addendum).
  *
  * <p>Requests go out a few at a time. If everything is added the page returns to the Library;
  * anything refused stays listed with the server's reason so it can be fixed or left out.
@@ -66,6 +67,7 @@ export class AddPage {
   readonly labels = this.labelService.labels;
   readonly magnetText = signal('');
   readonly labelId = signal('');
+  readonly paused = signal(false);
   readonly dragging = signal(false);
   readonly adding = signal(false);
   private readonly files = signal<StagedFile[]>([]);
@@ -165,9 +167,10 @@ export class AddPage {
     if (this.adding() || this.addCount() === 0) {
       return;
     }
-    const labelId = this.labelId();
+    const paused = this.paused();
+    const options: AddOptions = { labelId: this.labelId(), stopped: paused };
     const fileJobs = this.files().map((staged) => ({
-      request: this.torrentService.upload(staged.file),
+      request: this.torrentService.upload(staged.file, options),
       onError: (reason: string) =>
         this.files.update((files) =>
           files.map((other) => (other.id === staged.id ? { ...other, error: reason } : other)),
@@ -175,7 +178,7 @@ export class AddPage {
       onDone: () => this.leaveOut(staged.id),
     }));
     const magnetJobs = this.magnetsToAdd().map((uri) => ({
-      request: this.torrentService.addMagnet(uri),
+      request: this.torrentService.addMagnet(uri, options),
       onError: (reason: string) =>
         this.magnetErrors.update((errors) => new Map(errors).set(uri, reason)),
       onDone: () => undefined,
@@ -187,7 +190,7 @@ export class AddPage {
       .pipe(
         mergeMap(
           (job) =>
-            this.addOne(job.request, labelId).pipe(
+            this.addOne(job.request).pipe(
               map((outcome): Outcome => {
                 job.onDone();
                 return outcome;
@@ -201,36 +204,20 @@ export class AddPage {
         ),
         toArray(),
       )
-      .subscribe((outcomes) => this.finish(outcomes));
+      .subscribe((outcomes) => this.finish(outcomes, paused));
   }
 
-  /** Adds one torrent, shows it in the list at once, and labels it if it is new and a label was
-   * chosen. A label that can't be applied doesn't undo the add; the torrent is there without it. */
-  private addOne(request: Observable<AddTorrentResponse>, labelId: string): Observable<Outcome> {
+  /** Adds one torrent and shows it in the list at once. */
+  private addOne(request: Observable<AddTorrentResponse>): Observable<Outcome> {
     return request.pipe(
-      switchMap((response) => {
+      map((response): Outcome => {
         this.events.upsert(response.torrent);
-        if (response.alreadyExisted) {
-          return of<Outcome>('existed');
-        }
-        if (labelId === '') {
-          return of<Outcome>('added');
-        }
-        return this.torrentService.setLabels(response.torrent.infoHash, [labelId]).pipe(
-          map((labelled): Outcome => {
-            this.events.upsert(labelled);
-            return 'added';
-          }),
-          catchError(() => {
-            toast.error(`Added "${response.torrent.name}" without its label`);
-            return of<Outcome>('added');
-          }),
-        );
+        return response.alreadyExisted ? 'existed' : 'added';
       }),
     );
   }
 
-  private finish(outcomes: Outcome[]): void {
+  private finish(outcomes: Outcome[], paused: boolean): void {
     this.adding.set(false);
     const added = outcomes.filter((outcome) => outcome === 'added').length;
     const existed = outcomes.filter((outcome) => outcome === 'existed').length;
@@ -238,7 +225,7 @@ export class AddPage {
 
     const parts: string[] = [];
     if (added > 0) {
-      parts.push(`Added ${plural(added, 'torrent', 'torrents')}`);
+      parts.push(`Added ${plural(added, 'torrent', 'torrents')}${paused ? ', paused' : ''}`);
     }
     if (existed > 0) {
       parts.push(`${existed} already in your library`);

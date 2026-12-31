@@ -417,10 +417,45 @@ public final class PieceManager {
         return pieceTier[pieceIndex];
     }
 
-    public OptionalInt selectNextPiece(IntPredicate peerHasPiece) {
+    /** Whether any block of the piece has been received since it was last (re)started, without
+     * taking the lock, for a strategy already running under it. */
+    boolean startedUnderLock(int pieceIndex) {
+        return !blockReceived[pieceIndex].isEmpty();
+    }
+
+    /** completedCount() without taking the lock, for a strategy already running under it. */
+    int completedCountUnderLock() {
+        return completedPieces.cardinality();
+    }
+
+    /** selectNextPiece() for a caller with no in-flight requests to report. */
+    public OptionalInt selectNextPiece(IntPredicate peerCanServe) {
+        return selectNextPiece(peerCanServe, piece -> false);
+    }
+
+    /** The next piece to ask this peer for, by the selection strategy - see
+     * PieceSelectionStrategy for the two arguments. */
+    public OptionalInt selectNextPiece(IntPredicate peerCanServe, IntPredicate inFlight) {
         lock.lock();
         try {
-            return selectionStrategy.selectNextPiece(this, peerHasPiece);
+            return selectionStrategy.selectNextPiece(this, peerCanServe, inFlight);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Whether the peer holds at least one piece that is wanted and not yet verified - "is this
+     * peer interesting?". Stops at the first match, so the caller that asks on every Have
+     * doesn't pay for a full selection (design_docs/0117). */
+    public boolean wantsAnyOf(IntPredicate peerHasPiece) {
+        lock.lock();
+        try {
+            for (int i = nextIncompletePiece(0); i < pieceCount; i = nextIncompletePiece(i + 1)) {
+                if (pieceTier[i] > 0 && peerHasPiece.test(i)) {
+                    return true;
+                }
+            }
+            return false;
         } finally {
             lock.unlock();
         }

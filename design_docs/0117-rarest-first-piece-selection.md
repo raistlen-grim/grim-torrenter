@@ -1,6 +1,6 @@
 # 0117 - Rarest-first piece selection
 
-Status: Accepted (2026-12-31), being built in the order under "Build order"; step 1 is written.
+Status: Accepted (2026-12-31), all four steps under "Build order" are written (see "As built" at the end); released as 0.15.0.
 Carries out the "sequential now, rarest-first later" plan of [[0009-phased-scope]] through the
 strategy seam [[0016-piece-and-storage]] left for it. The three questions at the end were
 answered on acceptance.
@@ -185,3 +185,34 @@ own design, not a benchmark.
 2. **The random first four pieces are kept.**
 3. **The README limitation is deleted outright** when this is released: "Pieces are requested
    in order, not rarest-first".
+
+## As built (2026-12-31)
+
+Where the code differs from, or adds to, the decisions above:
+
+- **`PieceManager`'s own default stays sequential.** Decision 3 said its default would change.
+  Rarest-first cannot be a default there, because it needs counts that only a session has.
+  `TorrentSession` builds its `PieceManager` with the rarest-first strategy, which is every
+  real download; a `PieceManager` made directly (the piece tests) is sequential as before.
+- **The counts follow the DOWNLOADING state.** `TorrentSession.setState()` creates and fills
+  them on the way into DOWNLOADING and drops them on the way to any other state, so there is
+  one place and no exit path to miss. The strategy reads them through a small holder the
+  session swaps (`HolderCounts`), because `PieceManager` is built before the session.
+- **A count taken just as a connection closes** is undone by a check of `isClosed()` straight
+  after it (`forgetIfClosed`). `closed` is set before the disconnect is handled, so one of the
+  two always removes the peer.
+- **"Is any block of this piece in flight?" is one lookup.** `InFlightBlocks` now keeps a
+  block count per piece that has a claim (`anyInFlight`), changed only where a claim entry is
+  added or removed. Asking block by block would have cost a lookup per block of every
+  candidate piece on every selection. Bounded by the pieces with a claim; empty when none.
+- **The random source** is a "random int below N" function, not a `Random`: the default uses
+  each thread's own generator, and tests pass a fixed one.
+- **"Four pieces complete"** counts every verified piece, including those found on disk at a
+  restore or recheck, so a resumed download goes straight to rarest-first.
+- **One existing session test assumed index order** and was changed:
+  `filesReflectsPerFileDownloadProgressAcrossAPieceBoundary` paused its fake peer after the
+  second answer, expecting pieces 0 and 1 to be the first two. It now holds back piece 2 by
+  index. The other multi-piece tests offer one piece at a time. The two-peer test of step 4
+  starts with four pieces on disk so that rarity applies from the first request.
+- **Endgame** still calls the selection without in-flight information: every piece it
+  considers is in flight by definition, so the "started" rule would not separate them.

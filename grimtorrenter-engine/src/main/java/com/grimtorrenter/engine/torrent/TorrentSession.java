@@ -30,8 +30,10 @@ import com.grimtorrenter.engine.pex.PexCodec;
 import com.grimtorrenter.engine.pex.PexMessage;
 import com.grimtorrenter.engine.piece.FilePriorities;
 import com.grimtorrenter.engine.piece.FilePriority;
+import com.grimtorrenter.engine.piece.PieceAvailability;
 import com.grimtorrenter.engine.piece.PieceManager;
 import com.grimtorrenter.engine.piece.PieceState;
+import com.grimtorrenter.engine.piece.RarestFirstPieceSelectionStrategy;
 import com.grimtorrenter.engine.ratelimit.AppliedLimit;
 import com.grimtorrenter.engine.ratelimit.RateLimiters;
 import com.grimtorrenter.engine.stats.HistoryResolution;
@@ -78,6 +80,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 
 /**
@@ -176,6 +180,38 @@ public final class TorrentSession implements AutoCloseable {
     /** See lastActivityMillis(). Written only by the sampling tick. */
     private volatile long lastActivityMillis;
     private final PieceManager pieceManager;
+
+    /**
+     * How many connected peers hold each piece, for rarest-first selection (design_docs/0117).
+     * Its {@code current} counts exist only while the state is DOWNLOADING - see
+     * trackAvailabilityOnlyWhileDownloading() - so a seeding torrent, which chooses no pieces,
+     * keeps none. Bounded by pieces x connections while it does exist.
+     */
+    private final HolderCounts holderCounts;
+    /** Serialises creating and dropping holderCounts.current; never held while calling out. */
+    private final ReentrantLock availabilityLock = new ReentrantLock();
+
+    /**
+     * What the piece selection strategy reads its counts through. PieceManager (and with it the
+     * strategy) is built before the session, and the counts come and go with the DOWNLOADING
+     * state, so the strategy holds this and the session swaps what is behind it. With no counts
+     * every piece reads as held by nobody, which makes them all equal - and selection is only
+     * ever asked for while downloading anyway.
+     */
+    private static final class HolderCounts implements IntUnaryOperator {
+        private volatile PieceAvailability<PeerConnection> current;
+
+        @Override
+        public int applyAsInt(int piece) {
+            PieceAvailability<PeerConnection> counts = current;
+            return counts == null ? 0 : counts.countOf(piece);
+        }
+    }
+
+    private static PieceManager newPieceManager(TorrentMetadata metadata, FilePriorities filePriorities,
+                                                HolderCounts holderCounts) {
+        return new PieceManager(metadata, new RarestFirstPieceSelectionStrategy(holderCounts), filePriorities);
+    }
     private final PeerId ourPeerId;
     private final int ourListenPort;
     private final TorrentSessionListener listener;
@@ -467,7 +503,8 @@ public final class TorrentSession implements AutoCloseable {
     }
 
     private TorrentSession(TorrentMetadata metadata, TrackerClient trackerClient, TorrentStorage storage,
-                            PieceManager pieceManager, PeerId ourPeerId, int ourListenPort,
+                            PieceManager pieceManager, HolderCounts holderCounts, PeerId ourPeerId,
+                            int ourListenPort,
                             TorrentSessionListener listener, DhtNode dhtNode, RateLimiters rateLimiters,
                             Semaphore pieceVerificationLimiter, Supplier<EncryptionMode> encryptionMode,
                             SeedingLimitOverride seedingLimitOverride, TorrentState initialState,
@@ -479,6 +516,7 @@ public final class TorrentSession implements AutoCloseable {
         this.trackerClient = trackerClient;
         this.storage = storage;
         this.pieceManager = pieceManager;
+        this.holderCounts = holderCounts;
         this.ourPeerId = ourPeerId;
         this.ourListenPort = ourListenPort;
         this.listener = listener;
@@ -723,8 +761,10 @@ public final class TorrentSession implements AutoCloseable {
                                          Supplier<Integer> utpConnectTimeoutSeconds,
                                          FilePriorities filePriorities) throws IOException {
         TorrentStorage storage = TorrentStorage.create(metadata, downloadDirectory, fileHandlePool);
-        PieceManager pieceManager = new PieceManager(metadata, filePriorities);
-        return new TorrentSession(metadata, trackerClient, storage, pieceManager, ourPeerId, ourListenPort,
+        HolderCounts holderCounts = new HolderCounts();
+        PieceManager pieceManager = newPieceManager(metadata, filePriorities, holderCounts);
+        return new TorrentSession(metadata, trackerClient, storage, pieceManager, holderCounts, ourPeerId,
+                ourListenPort,
                 listener, dhtNode, rateLimiters, pieceVerificationLimiter, encryptionMode, seedingLimitOverride,
                 TorrentState.STOPPED, addedAt, dhtReannounceIntervalSeconds, lsdActive, persistedLifetimeStats,
                 torrentLimitOverride, maxConnections, utpEnabled, utpConnectTimeoutSeconds);
@@ -998,12 +1038,13 @@ public final class TorrentSession implements AutoCloseable {
                                                FilePriorities filePriorities,
                                                boolean reportMissingFiles) throws IOException {
         TorrentStorage storage = TorrentStorage.open(metadata, downloadDirectory, fileHandlePool);
-        PieceManager pieceManager = new PieceManager(metadata, filePriorities);
+        HolderCounts holderCounts = new HolderCounts();
+        PieceManager pieceManager = newPieceManager(metadata, filePriorities, holderCounts);
         List<Integer> missing = reportMissingFiles ? missingWantedFiles(storage, filePriorities) : List.of();
         if (!missing.isEmpty()) {
             // Constructed STOPPED and then moved to ERROR, rather than constructed in ERROR, so
             // the listener sees the transition like any other failure and records it.
-            TorrentSession session = new TorrentSession(metadata, trackerClient, storage, pieceManager,
+            TorrentSession session = new TorrentSession(metadata, trackerClient, storage, pieceManager, holderCounts,
                     ourPeerId, ourListenPort, listener, dhtNode, rateLimiters, pieceVerificationLimiter,
                     encryptionMode, seedingLimitOverride, TorrentState.STOPPED, addedAt,
                     dhtReannounceIntervalSeconds, lsdActive, persistedLifetimeStats,
@@ -1012,7 +1053,7 @@ public final class TorrentSession implements AutoCloseable {
             return session;
         }
         storage.allocate();
-        TorrentSession session = new TorrentSession(metadata, trackerClient, storage, pieceManager,
+        TorrentSession session = new TorrentSession(metadata, trackerClient, storage, pieceManager, holderCounts,
                 ourPeerId, ourListenPort, listener, dhtNode, rateLimiters, pieceVerificationLimiter,
                 encryptionMode, seedingLimitOverride, TorrentState.VERIFYING, addedAt,
                 dhtReannounceIntervalSeconds, lsdActive, persistedLifetimeStats,
@@ -1580,9 +1621,80 @@ public final class TorrentSession implements AutoCloseable {
         return state == TorrentState.DOWNLOADING || state == TorrentState.VERIFYING || state == TorrentState.SEEDING;
     }
 
+    /**
+     * Keeps the per-piece holder counts (design_docs/0117) for exactly as long as the torrent is
+     * DOWNLOADING: created and filled from the connections already open on the way in (a start,
+     * or a finished torrent that wants a file it had skipped), dropped on the way to any other
+     * state - completion, stop, error. Called from setState(), so no exit path can miss it.
+     * Entering DOWNLOADING again always starts from fresh counts, which is also the recovery
+     * should they ever be suspected wrong.
+     *
+     * <p>A Have or Bitfield that arrives between the state change and the counts being
+     * published is not lost: the connection applied it to its own piece set first, and that set
+     * is what the fill below reads.
+     */
+    private void trackAvailabilityOnlyWhileDownloading(TorrentState newState) {
+        availabilityLock.lock();
+        try {
+            if (newState != TorrentState.DOWNLOADING) {
+                holderCounts.current = null;
+                return;
+            }
+            if (holderCounts.current != null) {
+                return;
+            }
+            PieceAvailability<PeerConnection> fresh = new PieceAvailability<>(pieceManager.pieceCount());
+            holderCounts.current = fresh;
+            for (PeerConnection connection : connections) {
+                countPieces(fresh, connection);
+            }
+        } finally {
+            availabilityLock.unlock();
+        }
+    }
+
+    /** Counts everything the connection currently holds, replacing what was counted for it. */
+    private void countPieces(PieceAvailability<PeerConnection> counts, PeerConnection connection) {
+        counts.replace(connection, connection.peerPieces(pieceManager.pieceCount()));
+        forgetIfClosed(counts, connection);
+    }
+
+    /** Closes the gap where a connection is counted just after its disconnect was handled:
+     * closed is set before onDisconnected() runs, so either that removal comes after the count
+     * above, or this check sees the connection closed. Without it a dead connection's pieces
+     * would stay counted until the next fresh start. */
+    private void forgetIfClosed(PieceAvailability<PeerConnection> counts, PeerConnection connection) {
+        if (connection.isClosed()) {
+            counts.remove(connection);
+        }
+    }
+
+    private void onPeerHas(PeerConnection connection, int pieceIndex) {
+        PieceAvailability<PeerConnection> counts = holderCounts.current;
+        if (counts != null) {
+            counts.have(connection, pieceIndex);
+            forgetIfClosed(counts, connection);
+        }
+    }
+
+    private void onPeerSentItsPieces(PeerConnection connection) {
+        PieceAvailability<PeerConnection> counts = holderCounts.current;
+        if (counts != null) {
+            countPieces(counts, connection);
+        }
+    }
+
+    private void forgetPiecesOf(PeerConnection connection) {
+        PieceAvailability<PeerConnection> counts = holderCounts.current;
+        if (counts != null) {
+            counts.remove(connection);
+        }
+    }
+
     private void setState(TorrentState newState) {
         TorrentState old = state;
         state = newState;
+        trackAvailabilityOnlyWhileDownloading(newState);
         if (old != newState) {
             boolean wasActive = isActiveState(old);
             boolean nowActive = isActiveState(newState);
@@ -1954,6 +2066,7 @@ public final class TorrentSession implements AutoCloseable {
         }
         if (connection.isClosed()) {
             connections.remove(connection);
+            forgetPiecesOf(connection);
             releaseSlot(connection);
             return false;
         }
@@ -2119,7 +2232,7 @@ public final class TorrentSession implements AutoCloseable {
     }
 
     private void updateInterest(PeerConnection connection) {
-        boolean weWantSomething = pieceManager.selectNextPiece(connection::peerHasPiece).isPresent();
+        boolean weWantSomething = pieceManager.wantsAnyOf(connection::peerHasPiece);
         if (weWantSomething && !connection.amInterested()) {
             connection.sendInterested();
         } else if (!weWantSomething && connection.amInterested()) {
@@ -2133,8 +2246,16 @@ public final class TorrentSession implements AutoCloseable {
         }
         switch (message) {
             case Unchoke ignored -> requestMore(connection);
-            case Have ignored -> onAvailabilityChanged(connection);
-            case Bitfield ignored -> onAvailabilityChanged(connection);
+            // PeerConnection has already applied both to its own piece set by the time they
+            // arrive here.
+            case Have have -> {
+                onPeerHas(connection, have.pieceIndex());
+                onAvailabilityChanged(connection);
+            }
+            case Bitfield ignored -> {
+                onPeerSentItsPieces(connection);
+                onAvailabilityChanged(connection);
+            }
             case Piece piece -> onPieceBlockReceived(connection, piece);
             case Choke ignored -> inFlightBlocks.releaseAll(connection);
             // Re-evaluate immediately on interest change (in addition to the periodic tick)
@@ -2201,7 +2322,8 @@ public final class TorrentSession implements AutoCloseable {
             // The predicate skips pieces whose every missing block is already in flight on some
             // peer, so this peer moves on to another piece instead of idling behind the others.
             OptionalInt pieceIndex = pieceManager.selectNextPiece(
-                    piece -> connection.peerHasPiece(piece) && hasRequestableBlock(piece, connection, now));
+                    piece -> connection.peerHasPiece(piece) && hasRequestableBlock(piece, connection, now),
+                    inFlightBlocks::anyInFlight);
             if (pieceIndex.isEmpty()) {
                 if (inEndgame() && requestDuplicateBlock(connection, now)) {
                     continue;
@@ -3072,6 +3194,7 @@ public final class TorrentSession implements AutoCloseable {
                     + (cause == null ? "closed locally" : cause));
             connections.remove(connection);
             inFlightBlocks.releaseAll(connection);
+            forgetPiecesOf(connection);
             // Releases this connection's connectionSlots permit if it holds one (it doesn't if
             // it was closed before adopt(), e.g. a dial that landed in a full session) - then
             // backfills. Deliberately not added to failedAddresses: this peer was reachable and

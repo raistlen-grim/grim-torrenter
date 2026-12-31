@@ -6,6 +6,22 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**Rarest-first piece selection, label management, and "Add paused" (2026-12-31, released as
+0.15.0).**
+- Downloads ask for the piece the fewest connected peers hold, not the lowest-numbered one
+  ([[0117-rarest-first-piece-selection]]). File priority still comes first, a piece already
+  started is finished before a new one is opened, and ties are broken at random. Until four
+  pieces are complete the choice is random. The counts are kept only while a torrent is
+  downloading. No setting, no API change.
+- Settings has a Labels group: create, rename and delete labels, each showing how many
+  torrents carry it ([[0077-labels]], 2026-12-30 addendum).
+- The Add page has "Add paused", and sends it and the chosen label in the add request itself
+  ([[0108-ui-rebuild-structure-identity-and-component-library]], 2026-12-31 addendum).
+- The README has a "Using it" section for the rebuilt UI, and `TODO.md` has a rewritten
+  beta-readiness checklist and the feature gap review of 2026-12-30.
+- Still to check by hand on a running instance: see `TODO.md` (the pieces strip filling in
+  scattered cells, labels, adding paused).
+
 **The Inbox tells you when something you added never arrived (2026-12-29, released as
 0.14.0).** The attention list's third slice ([[0116-added-and-never-arrived]]).
 - A magnet link that gave up, or a watch-folder file that could not be added, is an item in

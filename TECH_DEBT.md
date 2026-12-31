@@ -60,9 +60,11 @@ came from so the context can be found again.
 - **IPv6 everywhere.** Tracker `peers6`, PEX `added6`/`dropped6`, DHT (BEP 32), and the
   blocklist, which is currently IPv4-only and lets every IPv6 peer through.
 - **Non-compact HTTP tracker responses** (dictionary-model `peers`): currently rejected.
-- **Rarest-first piece selection.** Sequential selection hurts swarm health and is slow to
+- ~~**Rarest-first piece selection.** Sequential selection hurts swarm health and is slow to
   scan (O(pieces) per request). Add rarest-first with sequential as an option; maintain
-  per-piece availability counts from Have/Bitfield.
+  per-piece availability counts from Have/Bitfield.~~ Built 2026-12-31, `design_docs/0117`.
+  Still one pass over the incomplete pieces per block requested, and no "sequential" option
+  (decided against for now); the per-Have interest check no longer runs a selection.
 - **µTP:** handle out-of-order packets (they are dropped now, which costs a retransmit each)
   and add selective ACK (BEP 29 extension).
 - **Choking:** real tit-for-tat or rate-based unchoke instead of rotation (design_docs/0025

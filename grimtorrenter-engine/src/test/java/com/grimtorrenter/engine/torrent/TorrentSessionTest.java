@@ -1600,8 +1600,8 @@ class TorrentSessionTest {
 
     /** Files don't align with piece boundaries - see straddlingBoundaryMultiFileMetadata().
      * The fake peer answers each Request using that request's own index (rather than a
-     * fixed send order) since SequentialPieceSelectionStrategy's exact pipelining isn't
-     * this test's concern. Checks progress mid-download, right after the boundary-straddling
+     * fixed send order): pieces are asked for in no particular order (design_docs/0117), and
+     * the order isn't this test's concern. Checks progress mid-download, right after the boundary-straddling
      * piece completes, to prove the overlap is actually split rather than credited whole to
      * one file - not just checking the fully-downloaded end state, which a wrong split would
      * also pass. See design_docs/0031. */
@@ -1622,17 +1622,24 @@ class TorrentSessionTest {
                 PeerWireCodec.writeMessage(socket.getOutputStream(), new Bitfield(new byte[]{(byte) 0xE0}));
                 PeerWireCodec.writeMessage(socket.getOutputStream(), new Unchoke());
 
+                // All three requests arrive together (the pipeline is deeper than three), in
+                // whatever order selection chose. Pieces 0 and 1 are answered at once; piece 2
+                // is held back so the test can assert mid-download progress with exactly the
+                // first file's piece and the boundary-straddling piece complete.
+                Request heldBack = null;
                 for (int i = 0; i < 3; i++) {
                     Request request = readUntil(socket.getInputStream(), Request.class);
+                    if (request.index() == 2) {
+                        heldBack = request;
+                        continue;
+                    }
                     int pieceStart = request.index() * 8;
                     byte[] pieceData = Arrays.copyOfRange(content, pieceStart, pieceStart + request.length());
                     PeerWireCodec.writeMessage(socket.getOutputStream(), new Piece(request.index(), 0, pieceData));
-                    if (i == 1) {
-                        // Pause after the boundary-straddling piece (index 1) so the test can
-                        // assert mid-download progress before the final piece arrives.
-                        boundaryChecked.await(5, TimeUnit.SECONDS);
-                    }
                 }
+                boundaryChecked.await(5, TimeUnit.SECONDS);
+                byte[] lastPiece = Arrays.copyOfRange(content, 16, 16 + heldBack.length());
+                PeerWireCodec.writeMessage(socket.getOutputStream(), new Piece(2, 0, lastPiece));
                 Thread.sleep(300);
             } catch (Exception e) {
                 throw new RuntimeException(e);
@@ -2718,6 +2725,93 @@ class TorrentSessionTest {
             assertEquals(0, session.completedPieceCount(), "the recreated file is empty, not the old data");
         } finally {
             session.stop();
+        }
+    }
+
+    /**
+     * Rarest-first (design_docs/0117), end to end. Eight 8-byte pieces; 0-3 are already on disk,
+     * which takes selection past its random first four. Of the rest, piece 6 is held by one
+     * fake peer and pieces 4, 5 and 7 by both, so 6 must be the first piece asked for - in index
+     * order it would have been 4.
+     *
+     * <p>Each fake peer waits for our Interested before it counts as ready: we only send it once
+     * the peer's Bitfield has been handled, which is after its pieces were counted. The seed
+     * unchokes only when both are ready, so the first selection sees both sets of counts.
+     */
+    @Test
+    void thePieceOnlyOnePeerHoldsIsRequestedBeforeTheOnesBothHold(@TempDir Path tempDir) throws Exception {
+        byte[] content = fill(64, 5);
+        byte[] hashes = new byte[8 * 20];
+        for (int i = 0; i < 8; i++) {
+            System.arraycopy(sha1(Arrays.copyOfRange(content, i * 8, i * 8 + 8)), 0, hashes, i * 20, 20);
+        }
+        TorrentMetadata metadata = new SingleFileTorrent("file.bin", content.length, 8,
+                new PieceHashes(hashes), InfoHash.of(fill(20, 9)), null, List.of());
+        InfoHash infoHash = metadata.infoHash();
+
+        byte[] onDisk = new byte[content.length];
+        System.arraycopy(content, 0, onDisk, 0, 32);
+        Files.write(tempDir.resolve("file.bin"), onDisk);
+
+        CountDownLatch bothCounted = new CountDownLatch(2);
+        CountDownLatch finished = new CountDownLatch(1);
+        AtomicReference<Request> firstRequest = new AtomicReference<>();
+        CountDownLatch requested = new CountDownLatch(1);
+
+        serverSocket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        try (ServerSocket otherServerSocket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            PeerAddress seedAddress = new PeerAddress(InetAddress.getLoopbackAddress(), serverSocket.getLocalPort());
+            PeerAddress otherAddress =
+                    new PeerAddress(InetAddress.getLoopbackAddress(), otherServerSocket.getLocalPort());
+
+            // Holds everything, and is the only one that ever unchokes us.
+            Thread seed = new Thread(() -> {
+                try (Socket socket = serverSocket.accept()) {
+                    PeerWireCodec.readHandshake(socket.getInputStream());
+                    PeerWireCodec.writeHandshake(socket.getOutputStream(),
+                            Handshake.of(infoHash, PeerId.of(fill(20, 100))));
+                    PeerWireCodec.writeMessage(socket.getOutputStream(), new Bitfield(new byte[] {(byte) 0xFF}));
+                    readUntil(socket.getInputStream(), Interested.class);
+                    bothCounted.countDown();
+                    bothCounted.await(5, TimeUnit.SECONDS);
+                    PeerWireCodec.writeMessage(socket.getOutputStream(), new Unchoke());
+                    firstRequest.set(readUntil(socket.getInputStream(), Request.class));
+                    requested.countDown();
+                    finished.await(5, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            // Holds everything but piece 6 (bit 6 clear), and keeps us choked.
+            Thread other = new Thread(() -> {
+                try (Socket socket = otherServerSocket.accept()) {
+                    PeerWireCodec.readHandshake(socket.getInputStream());
+                    PeerWireCodec.writeHandshake(socket.getOutputStream(),
+                            Handshake.of(infoHash, PeerId.of(fill(20, 130))));
+                    PeerWireCodec.writeMessage(socket.getOutputStream(), new Bitfield(new byte[] {(byte) 0xFD}));
+                    readUntil(socket.getInputStream(), Interested.class);
+                    bothCounted.countDown();
+                    finished.await(5, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            seed.start();
+            other.start();
+
+            FakeTrackerClient tracker = new FakeTrackerClient();
+            tracker.peersToReturn = List.of(seedAddress, otherAddress);
+            TorrentSession session = TorrentSession.restoreAsync(
+                    metadata, tracker, tempDir, fakeLocalPeerId(), 6881, new RecordingListener(), null, true);
+            try {
+                assertTrue(requested.await(10, TimeUnit.SECONDS), "the seed was never asked for anything");
+                assertEquals(6, firstRequest.get().index());
+            } finally {
+                finished.countDown();
+                session.stop();
+            }
+            seed.join(2000);
+            other.join(2000);
         }
     }
 

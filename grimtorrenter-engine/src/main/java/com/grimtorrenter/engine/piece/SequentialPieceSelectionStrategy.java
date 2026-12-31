@@ -8,6 +8,9 @@ import java.util.function.IntPredicate;
  * the peer has within a tier; never an unwanted (all-SKIP) piece. With every file MEDIUM this is
  * exactly Phase 1's original "lowest incomplete piece index" order. See design_docs/0009 and
  * design_docs/0075.
+ *
+ * <p>No longer what a download uses (design_docs/0117 made rarest-first the default); kept for
+ * tests that need a predictable order, and for a "download in order" option should one be added.
  */
 public final class SequentialPieceSelectionStrategy implements PieceSelectionStrategy {
 
@@ -15,7 +18,7 @@ public final class SequentialPieceSelectionStrategy implements PieceSelectionStr
      * is returned at once; otherwise the first MEDIUM, then the first LOW, found on the way.
      * Completed pieces are skipped in bulk (PieceManager.nextIncompletePiece()). */
     @Override
-    public OptionalInt selectNextPiece(PieceManager manager, IntPredicate peerHasPiece) {
+    public OptionalInt selectNextPiece(PieceManager manager, IntPredicate peerHasPiece, IntPredicate inFlight) {
         int[] firstByTier = {-1, -1, -1, -1};
         int highest = FilePriority.HIGH.tier();
         for (int i = manager.nextIncompletePiece(0); i < manager.pieceCount(); i = manager.nextIncompletePiece(i + 1)) {

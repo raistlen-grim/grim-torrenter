@@ -168,4 +168,25 @@ class PieceManagerTest {
         PieceManager manager = new PieceManager(metadataWithPartialLastPiece());
         assertEquals(OptionalInt.empty(), manager.selectNextPiece(index -> false));
     }
+
+    @Test
+    void wantsAnyOfIsTrueOnlyForAPieceStillToGet() {
+        PieceManager manager = new PieceManager(metadataWithPartialLastPiece());
+        manager.verify(0, fill(32768, 0));
+
+        assertFalse(manager.wantsAnyOf(index -> false));
+        assertFalse(manager.wantsAnyOf(index -> index == 0), "piece 0 is already complete");
+        assertTrue(manager.wantsAnyOf(index -> index == 2));
+        assertTrue(manager.wantsAnyOf(index -> true));
+    }
+
+    @Test
+    void wantsAnyOfIsFalseOnceEverythingIsComplete() {
+        PieceManager manager = new PieceManager(metadataWithPartialLastPiece());
+        manager.verify(0, fill(32768, 0));
+        manager.verify(1, fill(32768, 1));
+        manager.verify(2, fill(4464, 2));
+
+        assertFalse(manager.wantsAnyOf(index -> true));
+    }
 }

@@ -275,10 +275,9 @@ tracker never raise an item on their own; they appear as the reason inside one.
 - **Figures the console mock shows that may have no endpoint yet** (not checked): open file
   handles against the pool limit, uTP connection count, engine-wide peer-source totals.
 - **Options when adding a torrent.** The Add page's mock offers "Add paused", a label, and
-  "Needs 9.4 GiB, 412 GB is free" before adding. Today the add endpoints take no options: the
-  rebuilt page applies a label with a second request and leaves the other two out
-  (`design_docs/0108`, stage 5). Wanted: add paused and labels in the add request itself, and a
-  way to learn a `.torrent` file's size and file list, with free disk space, before committing.
+  "Needs 9.4 GiB, 412 GB is free" before adding. Add paused and the label now go in the add
+  request itself (2026-12-31, `design_docs/0108` addendum). Still wanted: a way to learn a
+  `.torrent` file's size and file list, with free disk space, before committing.
 - **Server-side search, filter, sort and paging for the torrent list.** The rebuilt Library still
   receives the whole list over the WebSocket and filters and sorts it in the browser, as the old
   UI did (`design_docs/0108`, stage 3). Fine at hundreds to low thousands of torrents; beyond
@@ -305,19 +304,26 @@ port mapping, HTTPS, queueing, RSS) are not repeated.
   single-holder pieces and makes us a poor peer while downloading. **Accepted 2026-12-31 as
   `design_docs/0117`** (no "download in order" setting, random first four pieces kept).
   Being built in the doc's four steps:
-  - [ ] 1. `PieceAvailability` and its tests - written, waiting on a build.
-  - [ ] 2. `RarestFirstPieceSelectionStrategy`, the strategy interface change, `wantsAnyOf`.
-  - [ ] 3. Wiring in `TorrentSession` and the default strategy.
-  - [ ] 4. Two-peer session test.
-  - [ ] On release: delete "Pieces are requested in order, not rarest-first" from the README.
+  - [x] 1. `PieceAvailability` and its tests.
+  - [x] 2. `RarestFirstPieceSelectionStrategy`, the strategy interface change, `wantsAnyOf`.
+  - [x] 3. Wiring in `TorrentSession`; downloads now use rarest-first.
+  - [x] 4. Two-peer session test.
+  - [ ] By hand on a running instance: a download's pieces strip fills in scattered cells, not
+    left to right, and the download still completes and seeds.
+  - [x] On release: delete "Pieces are requested in order, not rarest-first" from the README
+    (done in the 0.15.0 preparation).
 - [ ] **Nothing tells you anything unless you open the app.** No outgoing notification
   (webhook, ntfy, email) and no script run when a download finishes; both were one-liners
   further down this file. A webhook posting the items the Inbox raises would reuse the
   attention list (`design_docs/0110`). Needs a choice of channel before any design.
-- [ ] **Adding a torrent offers almost no choices.** The add request already takes a label and
-  "add stopped" (`design_docs/0107`, slice 1), but the Add page sends the label in a second
-  request and has no "add paused". Choosing files before it starts is not built, and needs
-  "add paused" first. See also "Options when adding a torrent" above.
+- [ ] **Adding a torrent offers few choices.** Built 2026-12-31: the Add page has "Add paused"
+  and sends it and the label in the add request itself (`design_docs/0108` addendum). Still
+  open: choosing files on the Add page before it starts (today: add paused, set priorities on
+  the torrent's page, resume), and the size / free-space line. See also "Options when adding a
+  torrent" above.
+  - [ ] By hand: add a `.torrent` paused with a label; it appears in the Library as "Paused
+    at 0%." with the label, and downloads once resumed. Same for a magnet link ("Paused
+    before the torrent details arrived.").
 - [ ] **No limit on total connections.** Only the per-torrent limit was found, so connections
   grow with the library. Confirm, then decide on a cap; a stability question
   (`design_docs/0051`).

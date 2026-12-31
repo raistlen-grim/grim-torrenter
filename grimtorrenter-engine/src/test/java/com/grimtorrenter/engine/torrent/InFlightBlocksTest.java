@@ -111,4 +111,57 @@ class InFlightBlocksTest {
         // Block (1,0) survives with peerB as its only remaining holder.
         assertEquals(List.of(peerB), blocks.release(1, 0));
     }
+
+    @Test
+    void aPieceIsInFlightWhileAnyOfItsBlocksIsClaimed() {
+        assertFalse(blocks.anyInFlight(0));
+
+        blocks.tryClaim(0, 0, peerA, 0);
+        blocks.tryClaim(0, 16384, peerB, 0);
+
+        assertTrue(blocks.anyInFlight(0));
+        assertFalse(blocks.anyInFlight(1));
+
+        blocks.release(0, 0);
+        assertTrue(blocks.anyInFlight(0), "its second block is still claimed");
+
+        blocks.release(0, 16384);
+        assertFalse(blocks.anyInFlight(0));
+    }
+
+    @Test
+    void aTakeoverOrADuplicateDoesNotCountTheBlockTwice() {
+        blocks.tryClaim(0, 0, peerA, 0);
+        blocks.tryClaimDuplicate(0, 0, peerB, 0, 3);
+        blocks.tryClaim(0, 0, peerC, TIMEOUT + 1);
+
+        blocks.release(0, 0);
+
+        assertFalse(blocks.anyInFlight(0));
+    }
+
+    @Test
+    void releasingAnOwnerOnlyEndsInFlightForPiecesNobodyElseHolds() {
+        blocks.tryClaim(0, 0, peerA, 0);
+        blocks.tryClaim(1, 0, peerA, 0);
+        blocks.tryClaimDuplicate(1, 0, peerB, 0, 3);
+
+        blocks.releaseAll(peerA);
+
+        assertFalse(blocks.anyInFlight(0));
+        assertTrue(blocks.anyInFlight(1));
+
+        blocks.releaseAll(peerB);
+        assertFalse(blocks.anyInFlight(1));
+    }
+
+    @Test
+    void releasingABlockNobodyClaimedChangesNothing() {
+        blocks.tryClaim(0, 0, peerA, 0);
+
+        blocks.release(0, 16384);
+        blocks.release(0, 16384);
+
+        assertTrue(blocks.anyInFlight(0));
+    }
 }

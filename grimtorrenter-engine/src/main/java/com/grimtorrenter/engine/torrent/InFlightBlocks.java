@@ -31,6 +31,11 @@ final class InFlightBlocks<O> {
     private record Claim<O>(O owner, long claimedAtMillis) {}
 
     private final ConcurrentHashMap<Key, List<Claim<O>>> claims = new ConcurrentHashMap<>();
+    /** How many blocks of each piece have an entry in claims, so "is anything of this piece in
+     * flight?" is one lookup, not one per block - piece selection asks it for every candidate
+     * piece (design_docs/0117). Changed only where an entry is added to or removed from claims,
+     * so it is bounded by the pieces that have one and empties with it. */
+    private final ConcurrentHashMap<Integer, Integer> claimedBlocksByPiece = new ConcurrentHashMap<>();
     private final long timeoutMillis;
 
     InFlightBlocks(long timeoutMillis) {
@@ -39,6 +44,20 @@ final class InFlightBlocks<O> {
 
     int size() {
         return claims.size();
+    }
+
+    /** Whether any block of the piece is claimed by anyone, expired or not. May lag a claim or a
+     * release in progress on another thread by a moment; it only orders piece selection. */
+    boolean anyInFlight(int index) {
+        return claimedBlocksByPiece.containsKey(index);
+    }
+
+    private void blockClaimed(int index) {
+        claimedBlocksByPiece.merge(index, 1, Integer::sum);
+    }
+
+    private void blockForgotten(int index) {
+        claimedBlocksByPiece.computeIfPresent(index, (piece, blocks) -> blocks == 1 ? null : blocks - 1);
     }
 
     /** Read-only check, for choosing which piece to work on - tryClaim() is what actually
@@ -55,6 +74,9 @@ final class InFlightBlocks<O> {
         claims.compute(new Key(index, begin), (key, holders) -> {
             if (takeable(holders, owner, nowMillis)) {
                 won[0] = true;
+                if (holders == null) {
+                    blockClaimed(index);
+                }
                 return List.of(new Claim<>(owner, nowMillis));
             }
             return holders;
@@ -95,6 +117,9 @@ final class InFlightBlocks<O> {
      * can cancel the now-redundant requests still outstanding on the others. */
     List<O> release(int index, int begin) {
         List<Claim<O>> removed = claims.remove(new Key(index, begin));
+        if (removed != null) {
+            blockForgotten(index);
+        }
         return removed == null ? List.of() : removed.stream().map(Claim::owner).toList();
     }
 
@@ -102,7 +127,11 @@ final class InFlightBlocks<O> {
         for (Key key : claims.keySet()) {
             claims.computeIfPresent(key, (k, holders) -> {
                 List<Claim<O>> remaining = holders.stream().filter(c -> c.owner() != owner).toList();
-                return remaining.isEmpty() ? null : remaining;
+                if (remaining.isEmpty()) {
+                    blockForgotten(k.index());
+                    return null;
+                }
+                return remaining;
             });
         }
     }

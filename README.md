@@ -107,7 +107,7 @@ are the same in each.
 | `data/watch` | You want to use the watch folder. | A `.torrent` or `.magnet` file dropped here is added automatically, once the watch folder is switched on in Settings. |
 | `8080:8080` | Port 8080 is already in use on your machine. | Where the web UI is reached. Change only the first number: `8087:8080` puts it on <http://localhost:8087>. |
 | `6881`, all five | Your network throttles 6881, or the port is taken. | The BitTorrent port. `GRIMTORRENTER_LISTEN_PORT` is the port the app tells other peers to connect to, and the two `6881:6881` port mappings are what lets them in, so every one of the five must be the same number. |
-| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.14.0`), stays put until you change it. |
+| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.15.0`), stays put until you change it. |
 
 If you cloned the repository instead, its `docker-compose.yml` is the Compose example with each
 of these values read from a `.env` file; `.env.example` lists them.
@@ -147,6 +147,8 @@ Press **Add torrent**. Drop `.torrent` files anywhere on that page or use *Choos
 paste magnet links into the box, one per line. You can mix both and add as many as you like at
 once. Everything you have lined up is listed under *Ready to add*, where *Leave out* removes a
 file again. If you have made any labels, you can pick one to put on everything you are adding.
+Switch on *Add paused* to put them in the Library without starting them; resume them there when
+you are ready.
 
 Something already in your library is reported as such, not added twice. A magnet link has
 no name or size until a peer sends the torrent's details; until then it reads "Waiting for a peer
@@ -504,10 +506,10 @@ Please don't report these as bugs.
   and changes can't be picked up automatically.
 - **Private trackers that whitelist clients will reject it.** It identifies itself honestly as
   GrimTorrenter, which no tracker knows yet.
-- **Pieces are requested in order**, not rarest-first.
-- **You can't choose files or a location when adding, or add a torrent paused**, and a
-  torrent's data can't be moved afterwards. Set file priorities under *Files* on the torrent's
-  page once it's added.
+- **You can't choose files or a location when adding**, and a torrent's data can't be moved
+  afterwards. To pick files before anything downloads, add the torrent paused, set file
+  priorities under *Files* on its page, then resume it. That works for `.torrent` files; a
+  magnet link added paused has no file list until it has been resumed once.
 - **Deleting a torrent's files from the downloads folder doesn't remove the torrent.** After a
   restart or a recheck it shows an error saying the files are missing, and downloads nothing.
   Remove the torrent, or use *Check the files again* on its page to download them again. A file

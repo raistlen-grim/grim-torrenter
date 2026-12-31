@@ -182,4 +182,13 @@ class PieceManagerFilePrioritiesTest {
         assertEquals(0, manager.wantedBytesCompleted());
         assertFalse(manager.isWantedComplete());
     }
+
+    @Test
+    void wantsAnyOfIgnoresAPieceOfASkippedFile() {
+        PieceManager manager = new PieceManager(metadata(),
+                priorities(FilePriority.SKIP, FilePriority.MEDIUM, FilePriority.SKIP));
+
+        assertFalse(manager.wantsAnyOf(i -> i == 0), "piece 0 overlaps only the skipped file A");
+        assertTrue(manager.wantsAnyOf(i -> i == 1));
+    }
 }

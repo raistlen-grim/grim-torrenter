@@ -15,6 +15,26 @@ import {
   Tracker,
 } from '../models/torrent.model';
 
+/** What an add can ask for beyond the torrent itself. Both apply only if the add creates the
+ * torrent; adding something already in the library changes nothing (design_docs/0107). */
+export interface AddOptions {
+  /** A label to put on it; an id the server doesn't know refuses the whole add. */
+  labelId?: string;
+  /** Add it without starting it. */
+  stopped?: boolean;
+}
+
+function addParams(options: AddOptions): Record<string, string | boolean> {
+  const params: Record<string, string | boolean> = {};
+  if (options.labelId) {
+    params['labelId'] = options.labelId;
+  }
+  if (options.stopped) {
+    params['stopped'] = true;
+  }
+  return params;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TorrentService {
   private readonly http = inject(HttpClient);
@@ -59,17 +79,18 @@ export class TorrentService {
     return this.http.get<Tracker[]>(`${this.baseUrl}/${infoHash}/trackers`);
   }
 
-  upload(file: File): Observable<AddTorrentResponse> {
+  upload(file: File, options: AddOptions = {}): Observable<AddTorrentResponse> {
     const formData = new FormData();
     formData.append('file', file, file.name);
-    return this.http.post<AddTorrentResponse>(this.baseUrl, formData);
+    return this.http.post<AddTorrentResponse>(this.baseUrl, formData, { params: addParams(options) });
   }
 
   /** Returns synchronously with a pending (state 'FETCHING_METADATA') or already-resolved
    * Torrent, same shape as upload() - see design_docs/0070. */
-  addMagnet(magnetUri: string): Observable<AddTorrentResponse> {
+  addMagnet(magnetUri: string, options: AddOptions = {}): Observable<AddTorrentResponse> {
     return this.http.post<AddTorrentResponse>(`${this.baseUrl}/magnet`, magnetUri, {
       headers: { 'Content-Type': 'text/plain' },
+      params: addParams(options),
     });
   }
 

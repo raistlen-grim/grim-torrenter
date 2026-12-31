@@ -178,6 +178,15 @@ retired with it.
   - The mock's "Add paused" and "Needs 9.4 GiB, 412 GB is free" are left out: the add endpoints
     take no options and return nothing before adding. A label is applied with a second request
     per new torrent. Server support for these is in `TODO.md`.
+  - **Addendum (2026-12-31): "Add paused" is built, and the label goes in the add request.**
+    The add endpoints have taken `labelId` and `stopped` since [[0107-qbittorrent-compatible-api]]
+    (slice 1); the page now sends both and the second request is gone. A new torrent is never
+    visible without its label or started when it was meant to wait, and another client gets
+    the same result from one call (0071). One behaviour change: a label deleted elsewhere
+    between opening the page and pressing Add used to leave the torrent added without it; now
+    the server refuses that add and the row shows its reason. No server change. No stability
+    implication: one request per torrent where there were two. The size and free-space line
+    is still left out.
   - Requests go out three at a time. Full success returns to the Library; anything refused
     stays listed with the server's reason.
   - `MagnetFailureNotifier`, started by the Shell, reports a magnet that gives up later, on
