@@ -6,6 +6,22 @@ below) — this file is a status/TODO list, not a source of truth for *why*.
 
 ## Current state
 
+**Missing files get something to do about them, and a torrent says where its files are
+(2026-12-31, released as 0.15.1).**
+- The Inbox card for a torrent whose files are gone has two buttons: "Remove from the
+  library" (the torrent only, nothing on disk is touched) and "Check the files again"
+  ([[0110-server-decided-attention-list]], 2026-12-31 addendum). Moving a finished download
+  somewhere else is the likely cause, so removing is offered beside rechecking.
+- A torrent's page offers the same two buttons in place of Pause and Resume while its files
+  are missing, with a line saying which to pick.
+- A torrent's page says where its files are. The torrent data carries three more fields:
+  `contentPath`, `fileCount` and `missingFileCount`
+  ([[0088-missing-files-are-reported]], 2026-12-31 addendum).
+- The missing-files sentence says how many: "The file is missing from disk.", "3 of 5 files
+  are missing from disk.", or "Files are missing from disk." when all are gone.
+- Still to check by hand on a running instance: see `TODO.md` (the two buttons on the card
+  and on the page, the path line, the counted sentence).
+
 **Rarest-first piece selection, label management, and "Add paused" (2026-12-31, released as
 0.15.0).**
 - Downloads ask for the piece the fewest connected peers hold, not the lowest-numbered one

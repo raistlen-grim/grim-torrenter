@@ -308,10 +308,22 @@ port mapping, HTTPS, queueing, RSS) are not repeated.
   - [x] 2. `RarestFirstPieceSelectionStrategy`, the strategy interface change, `wantsAnyOf`.
   - [x] 3. Wiring in `TorrentSession`; downloads now use rarest-first.
   - [x] 4. Two-peer session test.
-  - [ ] By hand on a running instance: a download's pieces strip fills in scattered cells, not
-    left to right, and the download still completes and seeds.
+  - [x] By hand on a running instance: a download's pieces strip fills in scattered cells, not
+    left to right. Seen by the user on the deployed 0.15.0, 2026-12-31, on a torrent
+    re-downloading after a forced recheck.
+  - [ ] That download completes and goes on to seed.
   - [x] On release: delete "Pieces are requested in order, not rarest-first" from the README
     (done in the 0.15.0 preparation).
+- [ ] **By hand: "Remove from the library" on the Inbox's missing-files card** (built
+  2026-12-31, `design_docs/0110` addendum; raised by the user, not in the review). Delete a
+  finished torrent's files, restart or recheck, and the card offers both buttons; Remove takes
+  the torrent out of the Library and the card with it. The torrent's own page shows the same
+  two buttons in place of Pause/Resume, and its Library row reads "Files are missing from
+  disk."
+- [ ] **By hand: the path line and the counted sentence** (built 2026-12-31, released as
+  0.15.1, `design_docs/0088` addendum). A torrent's page shows "Files are in" with the path
+  inside the container. Delete one file of a multi-file torrent and restart the app: the sentence
+  reads "1 of N files are missing from disk." and the line reads "Files were expected in".
 - [ ] **Nothing tells you anything unless you open the app.** No outgoing notification
   (webhook, ntfy, email) and no script run when a download finishes; both were one-liners
   further down this file. A webhook posting the items the Inbox raises would reuse the
@@ -333,7 +345,9 @@ port mapping, HTTPS, queueing, RSS) are not repeated.
   (`design_docs/0065` makes moving feasible). A folder per category is the common Sonarr and
   Radarr setup.
 - [ ] **Trackers can't be edited**: no adding a tracker to a torrent, no removing a dead one.
-- [ ] **A torrent's page doesn't say where its files are.** The Inbox's finished notice shows
+- [x] **A torrent's page doesn't say where its files are.** Built 2026-12-31: "Files are in"
+  under the figures, from a new `contentPath` field (`design_docs/0088` addendum). Original
+  note: The Inbox's finished notice shows
   the path; the torrent's page was not found to.
 - [ ] **Bulk actions are short.** Library selection has Pause, Resume, Labels and Remove, but
   not "Check the files again" or "Look for more peers".

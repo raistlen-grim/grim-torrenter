@@ -1,6 +1,7 @@
 import { AttentionItem } from '../models/attention.model';
 import { healthCheckLabel } from '../engine-page/health-labels';
 import { standingFor } from '../shared/standing-for';
+import { MISSING_FILES_ADVICE } from '../shared/torrent-sentence';
 
 export { standingFor };
 
@@ -18,8 +19,9 @@ export interface AttentionCard {
   detail: string;
   /** The torrent to open; null when there is none. */
   infoHash: string | null;
-  /** Which buttons to offer beside "Open". */
-  action: 'recheck' | 'lookForPeers' | 'engine' | 'activity' | 'none';
+  /** Which buttons to offer beside "Open". 'missingFiles' offers two, since the app can't tell
+   * files moved on purpose from files lost: check them again, or remove the torrent. */
+  action: 'missingFiles' | 'lookForPeers' | 'engine' | 'activity' | 'none';
   /** Whether the user can dismiss it. True for something that is over, false for a state that
    * clears itself. The server says which. */
   dismissible: boolean;
@@ -56,10 +58,10 @@ export function attentionCard(item: AttentionItem, nowMillis: number): Attention
           ? `Files are missing from disk${lasting ? `, noticed ${lasting} ago` : ''}.`
           : `Stopped by an error${lasting ? ` ${lasting} ago` : ''}.`,
         detail: item.missingFiles
-          ? 'Check the files again to download what is missing, or remove the torrent.'
+          ? MISSING_FILES_ADVICE
           : (item.message ?? ''),
         infoHash: item.infoHash,
-        action: item.missingFiles ? 'recheck' : 'none',
+        action: item.missingFiles ? 'missingFiles' : 'none',
       };
     case 'NOT_PROGRESSING':
       return {

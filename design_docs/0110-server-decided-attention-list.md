@@ -75,6 +75,22 @@ The client maps `kind` and `reason` to a sentence and to the actions it offers (
 torrent, check the files again when `missingFiles` is set). It applies no thresholds and keeps
 no timers; "for 3 hours" is formatted from `sinceEpochMillis`.
 
+**Addendum (2026-12-31): the missing-files card also offers "Remove from the library".** The
+likeliest way to reach that card is moving a finished download somewhere else, and for that
+"check the files again" (download it all again) is the wrong offer. The card now has both
+buttons at equal weight, because the server cannot tell files moved on purpose from files lost.
+Remove is the existing one that keeps files, with no confirmation, as on the Finished items
+([[0115-attention-list-second-slice]]): the only thing lost is the Library entry, and whatever
+is still on disk stays. `missingFiles` is per torrent, not per file, so a torrent missing only
+some files gets the same card. No server change; no stability implication.
+
+The torrent's own page does the same (same day): while the torrent view's `missingFiles` is set
+it shows those two buttons in place of Pause/Resume, which only record an intent in that state
+([[0088-missing-files-are-reported]]). The sentence there and on the Library row
+is "Files are missing from disk." whatever state the torrent sits in, replacing the server's
+message with its "force a recheck" wording. Both read a flag the server already sent; the
+client decides nothing.
+
 ## Alternatives considered
 
 - **Derive the inbox in the browser from the torrent list and health report.** Rejected: every

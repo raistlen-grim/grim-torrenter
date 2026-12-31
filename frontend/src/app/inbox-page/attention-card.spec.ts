@@ -71,10 +71,13 @@ describe('attentionCard', () => {
     );
   });
 
-  it('offers a recheck for missing files and shows the error otherwise', () => {
+  it('offers a recheck or a remove for missing files and shows the error otherwise', () => {
     const missing = attentionCard(item({ kind: 'TORRENT_ERROR', missingFiles: true, message: 'm' }), NOW);
     expect(missing.text).toBe('Files are missing from disk, noticed 3 hours ago.');
-    expect(missing.action).toBe('recheck');
+    expect(missing.action).toBe('missingFiles');
+    expect(missing.detail).toBe(
+      'If you moved them, remove the torrent. To download what is missing, check the files again.',
+    );
 
     const failed = attentionCard(
       item({ kind: 'TORRENT_ERROR', message: 'Disk full', sinceEpochMillis: 0 }),

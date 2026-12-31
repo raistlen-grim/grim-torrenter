@@ -10,7 +10,7 @@ import { TorrentCommands } from '../services/torrent-commands';
 import { TorrentEventsService } from '../services/torrent-events.service';
 import { FormatRatePipe } from '../shared/format-rate.pipe';
 import { progressPercent } from '../shared/progress-percent';
-import { isComplete, torrentSentence } from '../shared/torrent-sentence';
+import { MISSING_FILES_ADVICE, isComplete, torrentSentence } from '../shared/torrent-sentence';
 import { FilesSection } from './files-section';
 import { LabelsEditor } from './labels-editor';
 import { LimitsSection } from './limits-section';
@@ -33,7 +33,8 @@ import { torrentFacts } from './torrent-facts';
  * (TorrentActionsService), the same rules the old menu used: nothing while another action is
  * in flight; no pause, resume, recheck or remove while checking files; recheck needs a session,
  * so not a magnet still waiting for its details; asking for peers needs a running torrent, or
- * the server refuses it (design_docs/0082).
+ * the server refuses it (design_docs/0082). A torrent whose files are missing is offered
+ * "Remove from the library" and "Check the files again" in place of Pause/Resume.
  */
 @Component({
   selector: 'app-torrent-page',
@@ -89,6 +90,9 @@ export class TorrentPage {
     const running = torrent.state === 'DOWNLOADING' || torrent.state === 'SEEDING';
     return {
       paused: isPausedState(torrent.state),
+      // Pause and Resume only record an intent while files are missing; the two things that
+      // do something take their place (design_docs/0088, and 0110's 2026-12-31 addendum).
+      missingFiles: torrent.missingFiles,
       changeBlocked: busy || checking,
       canLookForPeers: running && !busy,
       canRecheck: !busy && !checking && !pending,
@@ -97,6 +101,8 @@ export class TorrentPage {
       barWidth: `${progressPercent(torrent.progress)}%`,
     };
   });
+
+  readonly missingFilesAdvice = MISSING_FILES_ADVICE;
 
   togglePause(): void {
     const torrent = this.torrent();

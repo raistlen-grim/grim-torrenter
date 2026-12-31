@@ -134,7 +134,11 @@ class TorrentResourceTest {
                 .body("infoHash", equalTo(infoHash))
                 .body("usesDht", equalTo(false))
                 .body("trackerCount", equalTo(1))
-                .body("dhtBackstopActive", equalTo(false));
+                .body("dhtBackstopActive", equalTo(false))
+                .body("fileCount", equalTo(1))
+                .body("missingFiles", equalTo(false))
+                .body("missingFileCount", equalTo(0))
+                .body("contentPath", org.hamcrest.Matchers.endsWith("test-file.bin"));
 
         given()
                 .when().delete("/api/torrents/" + infoHash)

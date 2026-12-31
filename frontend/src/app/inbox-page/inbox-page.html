@@ -30,7 +30,11 @@
           </div>
           <div class="flex flex-wrap gap-2">
             @switch (card.action) {
-              @case ('recheck') {
+              @case ('missingFiles') {
+                <!-- Equal weight: the app can't tell files moved on purpose from files lost. -->
+                <button hlmBtn class="h-11 px-4" (click)="removeFromLibrary(card.infoHash)">
+                  Remove from the library
+                </button>
                 <button hlmBtn class="h-11 px-4" (click)="recheck(card.infoHash)">Check the files again</button>
               }
               @case ('lookForPeers') {

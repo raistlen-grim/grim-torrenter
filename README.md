@@ -107,7 +107,7 @@ are the same in each.
 | `data/watch` | You want to use the watch folder. | A `.torrent` or `.magnet` file dropped here is added automatically, once the watch folder is switched on in Settings. |
 | `8080:8080` | Port 8080 is already in use on your machine. | Where the web UI is reached. Change only the first number: `8087:8080` puts it on <http://localhost:8087>. |
 | `6881`, all five | Your network throttles 6881, or the port is taken. | The BitTorrent port. `GRIMTORRENTER_LISTEN_PORT` is the port the app tells other peers to connect to, and the two `6881:6881` port mappings are what lets them in, so every one of the five must be the same number. |
-| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.15.0`), stays put until you change it. |
+| `:latest` | You want to stay on one build. | `latest` moves to the newest build each time you pull. A version number, as shown at the bottom of every page (`:0.15.1`), stays put until you change it. |
 
 If you cloned the repository instead, its `docker-compose.yml` is the Compose example with each
 of these values read from a `.env` file; `.env.example` lists them.
@@ -202,10 +202,15 @@ menu with *Copy magnet link*, *Check the files again*, *Remove, keep the files* 
 delete the files…*. *Add a label* or *Change labels* sits under the name. You can make a new
 label there; renaming and deleting labels is in Settings → Labels.
 
+If a torrent's files have gone from disk, say because you moved them once it finished, the two
+buttons become *Remove from the library* and *Check the files again* (which downloads them
+again).
+
 Below that:
 
-- **Progress and figures**: speeds, a strip showing which pieces have arrived, size, ratio and
-  the limits in force.
+- **Progress and figures**: speeds, a strip showing which pieces have arrived, size, ratio,
+  the limits in force, and where the files are. The path is as the app sees it; in Docker
+  that is inside the container (`/app/downloads/…`), which is your `data/downloads` folder.
 - **Speed**: a graph over the last minute or the last hour.
 - **Where peers come from**: each tracker with its status, plus DHT and the other sources.
 - **Files**: each file with its progress and a priority: *High*, *Normal*, *Low* or *Skip*.
@@ -512,8 +517,9 @@ Please don't report these as bugs.
   magnet link added paused has no file list until it has been resumed once.
 - **Deleting a torrent's files from the downloads folder doesn't remove the torrent.** After a
   restart or a recheck it shows an error saying the files are missing, and downloads nothing.
-  Remove the torrent, or use *Check the files again* on its page to download them again. A file
-  deleted while its torrent is running isn't noticed until then.
+  The Inbox raises it with two buttons: *Remove from the library* if you moved the files
+  yourself, or *Check the files again* to download them again. A file deleted while its
+  torrent is running isn't noticed until then.
 - **With a SOCKS5 proxy, DHT, µTP, local discovery and incoming connections are switched off**
   by default, so nothing bypasses the proxy. Changing that needs a restart.
 - **No HTTPS.** See above.

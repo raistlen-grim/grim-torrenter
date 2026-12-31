@@ -2605,6 +2605,7 @@ class TorrentSessionTest {
 
         assertEquals(TorrentState.ERROR, session.state());
         assertTrue(session.missingFiles());
+        assertEquals(1, session.missingFileCount());
         assertTrue(session.lastError().getMessage().startsWith("The file is missing from the downloads folder"),
                 session.lastError().getMessage());
         assertEquals(List.of(TorrentState.ERROR), listener.stateChanges);
@@ -2629,6 +2630,7 @@ class TorrentSessionTest {
 
             awaitState(session, TorrentState.DOWNLOADING);
             assertFalse(session.missingFiles());
+            assertEquals(0, session.missingFileCount());
             assertNull(session.lastError());
             assertEquals(20, Files.size(tempDir.resolve("file.bin")));
             assertEquals(0, session.completedPieceCount());
@@ -2686,6 +2688,7 @@ class TorrentSessionTest {
         TorrentSession bothWanted = restoreReportingMissingFiles(metadata, new FakeTrackerClient(), tempDir,
                 new RecordingListener(), FilePriorities.allMedium(2), false);
         assertTrue(bothWanted.missingFiles());
+        assertEquals(1, bothWanted.missingFileCount());
         assertTrue(bothWanted.lastError().getMessage().startsWith("1 of 2 files are missing"),
                 bothWanted.lastError().getMessage());
         assertFalse(Files.exists(dir.resolve("b.bin")));
@@ -2694,6 +2697,7 @@ class TorrentSessionTest {
                 new RecordingListener(), new FilePriorities(List.of(FilePriority.MEDIUM, FilePriority.SKIP)), false);
         awaitState(secondSkipped, TorrentState.STOPPED);
         assertFalse(secondSkipped.missingFiles());
+        assertEquals(0, secondSkipped.missingFileCount());
         assertEquals(1, secondSkipped.completedPieceCount(), "piece 0 lies wholly inside the file still on disk");
     }
 

@@ -22,11 +22,24 @@
       >
         {{ sentence.text }}
       </p>
+      @if (offer.missingFiles) {
+        <p class="text-muted-foreground">{{ missingFilesAdvice }}</p>
+      }
 
       <div class="flex flex-wrap gap-2">
-        <button hlmBtn class="h-11 px-4" [disabled]="offer.changeBlocked" (click)="togglePause()">
-          {{ offer.paused ? 'Resume' : 'Pause' }}
-        </button>
+        @if (offer.missingFiles) {
+          <!-- Equal weight: the app can't tell files moved on purpose from files lost. -->
+          <button hlmBtn class="h-11 px-4" [disabled]="offer.changeBlocked" (click)="remove(false)">
+            Remove from the library
+          </button>
+          <button hlmBtn class="h-11 px-4" [disabled]="!offer.canRecheck" (click)="commands.recheck(torrent)">
+            Check the files again
+          </button>
+        } @else {
+          <button hlmBtn class="h-11 px-4" [disabled]="offer.changeBlocked" (click)="togglePause()">
+            {{ offer.paused ? 'Resume' : 'Pause' }}
+          </button>
+        }
         @if (offer.canLookForPeers) {
           <button hlmBtn variant="outline" class="h-11 px-4" (click)="commands.reannounce(torrent)">
             Look for more peers
@@ -130,6 +143,15 @@
             </div>
           }
         </dl>
+        @if (torrent.contentPath; as path) {
+          <!-- A line of its own: a path is too long for a cell of the grid above. -->
+          <div class="flex flex-col gap-0.5">
+            <span id="contentPathLabel" class="text-muted-foreground text-sm">
+              {{ offer.missingFiles ? 'Files were expected in' : 'Files are in' }}
+            </span>
+            <span aria-labelledby="contentPathLabel" class="font-mono text-sm wrap-anywhere">{{ path }}</span>
+          </div>
+        }
       </section>
 
       <app-speed-section [infoHash]="torrent.infoHash" />

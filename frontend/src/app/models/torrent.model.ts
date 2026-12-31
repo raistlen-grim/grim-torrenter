@@ -79,6 +79,17 @@ export interface Torrent {
   /** Ids of this torrent's labels - ids, not names; resolve them through LabelService, so a
    * rename never changes a torrent. See design_docs/0077. */
   labelIds: string[];
+  /** Files this torrent wants are gone from disk; it does nothing until it is rechecked (which
+   * downloads them again) or removed. Sent as well as lastError so a client can offer those
+   * two choices without reading the message. See design_docs/0088. */
+  missingFiles: boolean;
+  /** How many files the torrent has (0 for a magnet still waiting for its details), and how
+   * many of the wanted ones are gone from disk (0 unless missingFiles). */
+  fileCount: number;
+  missingFileCount: number;
+  /** Where its content is on disk, as the server sees it: the file for a single-file torrent,
+   * its folder otherwise. Null for a magnet still waiting for its details. */
+  contentPath: string | null;
   /** The current rates, measured by the server (the mean of its last 5 s) - 0 unless running.
    * See design_docs/0102. */
   downloadRateBytesPerSec: number;

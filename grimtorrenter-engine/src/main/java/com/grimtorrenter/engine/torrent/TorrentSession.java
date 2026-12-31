@@ -470,6 +470,10 @@ public final class TorrentSession implements AutoCloseable {
      * saying so and touches neither the disk nor the network until recheck() is called again,
      * which is the user saying "download them again". See design_docs/0088. */
     private volatile boolean missingFiles;
+    /** How many wanted files were found gone, as counted when missingFiles was last set; 0 while
+     * it is false. A figure as well as the message, so a client can say "3 of 5" in its own
+     * words. */
+    private volatile int missingFileCount;
     /** Whether the recheck that clears missingFiles should go on to start the torrent - the
      * running/paused intent it had, kept up to date by start()/stop() while it waits. */
     private volatile boolean resumeWhenFilesReturn;
@@ -1074,6 +1078,7 @@ public final class TorrentSession implements AutoCloseable {
         String what = total == 1 ? "The file is"
                 : missingCount == total ? "The files are"
                 : missingCount + " of " + total + " files are";
+        this.missingFileCount = missingCount;
         this.missingFiles = true;
         this.resumeWhenFilesReturn = resumeWhenFilesReturn;
         this.startFailedRetryable = false;
@@ -1180,6 +1185,7 @@ public final class TorrentSession implements AutoCloseable {
                 return true;
             }
             missingFiles = false;
+            missingFileCount = 0;
             lastError = null;
         }
         pieceManager.resetCompletion();
@@ -2636,6 +2642,11 @@ public final class TorrentSession implements AutoCloseable {
     /** See the field's own Javadoc. */
     public boolean missingFiles() {
         return missingFiles;
+    }
+
+    /** How many of the files this torrent wants are gone from disk; 0 unless missingFiles(). */
+    public int missingFileCount() {
+        return missingFiles ? missingFileCount : 0;
     }
 
     /** Null when unknown - see this field's own Javadoc. */

@@ -70,7 +70,18 @@ public record TorrentView(
         boolean downloadCapped,
         long uploadLimitBytesPerSec,
         String uploadLimitSource,
-        boolean uploadCapped
+        boolean uploadCapped,
+        /** How many files the torrent has; 0 for a magnet still waiting for its details. */
+        int fileCount,
+        /** How many of the files it wants are gone from disk; 0 unless missingFiles. With
+         * fileCount, lets a client say "3 of 5 files are missing" in its own words instead of
+         * showing lastError. See design_docs/0088's 2026-12-31 addendum. */
+        int missingFileCount,
+        /** Where the torrent's content is on disk, absolute, as this process sees it (inside the
+         * container, if there is one): the file itself for a single-file torrent, its folder
+         * otherwise. The same value the attention list's finished notice carries as path
+         * (design_docs/0115). Null for a magnet still waiting for its details. */
+        String contentPath
 ) {
     /** Rates, ETA and caps are the server's own figures (design_docs/0102), so a client shows
      * them as they come - no rate calculation of its own. bytesReceived, which existed only for
@@ -140,7 +151,10 @@ public record TorrentView(
                 session.downloadCapped(now),
                 uploadLimit.bytesPerSec(),
                 uploadLimit.source().name(),
-                session.uploadCapped(now));
+                session.uploadCapped(now),
+                session.metadata().files().size(),
+                session.missingFileCount(),
+                session.contentPath().toAbsolutePath().normalize().toString());
     }
 
     /** A magnet still fetching metadata, rendered through the exact same DTO shape a resolved
@@ -187,6 +201,9 @@ public record TorrentView(
                 false,
                 0,
                 AppliedLimit.Source.NONE.name(),
-                false);
+                false,
+                0,
+                0,
+                null);
     }
 }

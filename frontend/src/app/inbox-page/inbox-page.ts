@@ -84,6 +84,16 @@ export class InboxPage {
     }
   }
 
+  /** For a torrent whose files are gone, usually because they were moved somewhere else once
+   * it finished. The existing remove that keeps files, so anything still on disk is left
+   * alone; the item goes with the torrent. */
+  removeFromLibrary(infoHash: string | null): void {
+    const torrent = this.torrent(infoHash);
+    if (torrent) {
+      this.commands.remove(torrent, false);
+    }
+  }
+
   lookForPeers(infoHash: string | null): void {
     const torrent = this.torrent(infoHash);
     if (torrent) {

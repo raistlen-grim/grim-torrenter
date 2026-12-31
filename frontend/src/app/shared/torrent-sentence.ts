@@ -37,7 +37,28 @@ export function isComplete(torrent: Torrent): boolean {
   return torrent.totalPieces > 0 && torrent.completedPieces === torrent.totalPieces;
 }
 
+/** What to do about missing files, wherever they are reported: the Inbox card and the torrent's
+ * own page. The app can't tell files moved on purpose from files lost, so it offers both. */
+export const MISSING_FILES_ADVICE =
+  'If you moved them, remove the torrent. To download what is missing, check the files again.';
+
+/** How many are gone, from the server's two counts; the general wording when it sent none. */
+function missingFilesText(torrent: Torrent): string {
+  if (torrent.fileCount === 1) {
+    return 'The file is missing from disk.';
+  }
+  if (torrent.missingFileCount > 0 && torrent.missingFileCount < torrent.fileCount) {
+    return `${torrent.missingFileCount} of ${torrent.fileCount} files are missing from disk.`;
+  }
+  return 'Files are missing from disk.';
+}
+
 export function torrentSentence(torrent: Torrent): TorrentSentence {
+  // Whatever state it sits in (stopped by the error, or paused while waiting), this is the one
+  // thing worth saying; the server's own message names a "force recheck" this UI doesn't have.
+  if (torrent.missingFiles) {
+    return { text: missingFilesText(torrent), tone: 'attention' };
+  }
   switch (torrent.state) {
     case 'ERROR':
       return {

@@ -63,6 +63,25 @@ describe('torrentSentence', () => {
     expect(torrentSentence(torrent({ state: 'ERROR' })).text).toBe('Stopped by an error.');
   });
 
+  it('says files are missing whatever state the torrent sits in', () => {
+    const missing = { text: 'Files are missing from disk.', tone: 'attention' };
+    expect(torrentSentence(torrent({ state: 'ERROR', lastError: 'm', missingFiles: true }))).toEqual(missing);
+    expect(torrentSentence(torrent({ state: 'STOPPED', missingFiles: true }))).toEqual(missing);
+  });
+
+  it('says how many files are missing when the server sent the counts', () => {
+    const missing = { state: 'ERROR', missingFiles: true } as const;
+    expect(torrentSentence(torrent({ ...missing, fileCount: 1, missingFileCount: 1 })).text).toBe(
+      'The file is missing from disk.',
+    );
+    expect(torrentSentence(torrent({ ...missing, fileCount: 5, missingFileCount: 3 })).text).toBe(
+      '3 of 5 files are missing from disk.',
+    );
+    expect(torrentSentence(torrent({ ...missing, fileCount: 5, missingFileCount: 5 })).text).toBe(
+      'Files are missing from disk.',
+    );
+  });
+
   it('distinguishes seeding to someone, to nobody, and with no peers', () => {
     const seeding = { state: 'SEEDING', completedPieces: 100 } as const;
     expect(torrentSentence(torrent({ ...seeding, uploadRateBytesPerSec: 512 * 1024 })).text).toBe(

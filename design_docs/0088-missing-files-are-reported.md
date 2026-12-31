@@ -138,3 +138,25 @@ check at startup was confirmed by restarting the container: the same torrent cam
 cleared the state and left the torrent paused at 0 pieces, as it had been paused before, with
 its folder recreated; resuming it then downloaded normally (both checked by the user). Not seen
 for real: a torrent that was running going on to download after that recheck.
+
+## Addendum (2026-12-31): the count, and the path, as fields
+
+The torrent view gains three fields, shown by the rebuilt UI as they come:
+
+- `fileCount` and `missingFileCount`. The count of missing files was only inside the message
+  ("3 of 5 files are missing..."). The UI now writes its own sentence for this state
+  ([[0110-server-decided-attention-list]], 2026-12-31 addendum), because the message tells the
+  user to "force a recheck", which is not a thing the UI has; without the count as a figure
+  that sentence lost it. `missingFileCount` is what `enterMissingFiles` was given, 0 whenever
+  `missingFiles` is false. `missingFiles` stays: other clients read it.
+- `contentPath`: where the torrent's content is on disk, absolute, as the process sees it. The
+  finished notice already carried it ([[0115-attention-list-second-slice]]); the torrent's own
+  page did not say where its files are, or, when they are missing, where they were expected.
+  Null for a magnet still waiting for its details.
+
+**Thin frontend** ([[0071-thin-frontend-as-a-standing-consideration]]): figures and a path
+the server already had, sent as fields so no client parses a message for them. The client
+only chooses words. **Stability**: one int on the session and a path string per torrent in the
+list snapshot, which grows each entry by the length of that path; no new work per tick beyond
+normalising it. The path is the server's own view (inside the container), the same exposure
+the finished notice and the qBittorrent-compatible API's `content_path` already had.
